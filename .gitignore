@@ -187,3 +187,6 @@ desktop/src-tauri/WixTools/
 .docker/
 
 .claude/worktrees/
+
+web/test-results/
+web/playwright-report/
