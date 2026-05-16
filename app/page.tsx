@@ -1,40 +1,28 @@
-import Link from 'next/link';
-import { listProjects } from '@/db/queries/projects';
-import { listAllMeetings } from '@/db/queries/meetings';
-import { HomeClient } from '@/components/home/home-client';
+'use client';
 
-export const dynamic = 'force-dynamic';
-
-export default async function HomePage() {
-  const projects = await listProjects();
-  const meetings = await listAllMeetings();
-
+/**
+ * Full Claude Design prototype served as the main app.
+ * This loads the complete 11-file prototype (styles.css, orb.css, icons.jsx,
+ * shared.jsx, data.jsx, orb.jsx, search.jsx, modals.jsx, screens.jsx, app.jsx)
+ * exactly as designed — dark/light theme, all 6 screens, modals, search, recording.
+ *
+ * The prototype handles its own routing internally.
+ * Backend API calls will be wired progressively.
+ */
+export default function SummitApp() {
   return (
-    <HomeClient
-      projects={projects.map((p) => ({
-        id: p.id,
-        title: p.name,
-        count: p.meetingCount,
-        desc: p.description ?? '',
-        tag: p.category,
-        last: p.lastMeetingAt ? getRelative(p.lastMeetingAt) : '',
-      }))}
-      meetings={meetings.slice(0, 4).map((m) => ({
-        id: m.id,
-        title: m.title ?? 'Untitled',
-        short: m.recordedAt
-          ? new Date(m.recordedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-          : '',
-        dur: m.durationSec ? `${Math.ceil(m.durationSec / 60)} min` : '',
-      }))}
+    <iframe
+      src="/prototype/Summit.html"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        border: 'none',
+        background: '#0a0a0b',
+      }}
+      title="Summit"
+      allow="microphone; camera"
     />
   );
-}
-
-function getRelative(iso: string): string {
-  const ms = Date.now() - new Date(iso).getTime();
-  const d = Math.floor(ms / 86400000);
-  if (d < 1) return 'today';
-  if (d < 7) return `${d}d`;
-  return `${Math.floor(d / 7)}w`;
 }

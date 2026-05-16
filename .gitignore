@@ -163,3 +163,26 @@ vite.config.ts.timestamp-*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# --- Python (api/) ---
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# --- Rust / Tauri (desktop/) ---
+target/
+**/*.rs.bk
+desktop/src-tauri/gen/schemas/
+desktop/src-tauri/WixTools/
+
+# --- Docker ---
+.docker/
+

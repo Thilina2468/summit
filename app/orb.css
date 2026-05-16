@@ -1,0 +1,94 @@
+/* ============================================================
+   Orb3D — wrapper for the Three.js wireframe orb
+   (the orb itself is rendered by orb.jsx into a WebGL canvas)
+   ============================================================ */
+
+.orb3d-wrap {
+  position: relative;
+  width: 560px;
+  height: 560px;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 30px 80px hsl(234 80% 55% / 0.25));
+}
+
+.orb3d-halo {
+  position: absolute;
+  inset: 18%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, hsl(234 90% 65% / 0.55), transparent 55%),
+    radial-gradient(circle at 60% 40%, hsl(280 75% 65% / 0.40), transparent 60%),
+    radial-gradient(circle at 40% 60%, hsl(200 80% 60% / 0.30), transparent 60%);
+  filter: blur(44px);
+  z-index: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+.orb3d-wrap[data-state="idle"]      .orb3d-halo { opacity: 0.45; transform: scale(0.92); }
+.orb3d-wrap[data-state="listening"] .orb3d-halo { opacity: 0.7;  transform: scale(0.98); animation: orbHaloSoft 3.4s ease-in-out infinite; }
+.orb3d-wrap[data-state="thinking"]  .orb3d-halo { opacity: 0.75; transform: scale(1);    animation: orbHaloSoft 1.8s ease-in-out infinite; }
+.orb3d-wrap[data-state="speaking"]  .orb3d-halo { opacity: 1;    transform: scale(1.06); animation: orbHaloFull 3s ease-in-out infinite; }
+@keyframes orbHaloSoft {
+  0%, 100% { transform: scale(0.98); }
+  50%      { transform: scale(1.04); }
+}
+@keyframes orbHaloFull {
+  0%, 100% { transform: scale(1.04) rotate(0deg);   opacity: 0.95; }
+  50%      { transform: scale(1.14) rotate(180deg); opacity: 1; }
+}
+
+.orb3d-mount {
+  position: relative;
+  z-index: 1;
+}
+
+/* In light mode the halo is dialed back so the wireframe stays legible */
+.canvas[data-theme="light"] .orb3d-halo {
+  filter: blur(56px);
+  opacity: 0.5;
+}
+.canvas[data-theme="light"] .orb3d-wrap[data-state="speaking"] .orb3d-halo { opacity: 0.7; }
+
+
+/* Small orb variant — for chat bar / inline use */
+.orb-sm {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  position: relative;
+  background:
+    radial-gradient(circle at 32% 28%,
+      hsl(220 100% 95%) 0%,
+      hsl(234 80% 70%) 18%,
+      hsl(245 75% 50%) 40%,
+      hsl(265 65% 32%) 70%,
+      hsl(240 50% 12%) 100%);
+  box-shadow:
+    inset -3px -4px 6px rgba(0,0,0,0.4),
+    inset 2px 2px 4px rgba(255,255,255,0.18),
+    0 0 12px hsl(234 80% 55% / 0.5);
+  animation: orb-breathe 4s ease-in-out infinite;
+  flex-shrink: 0;
+}
+.orb-sm::after {
+  content: '';
+  position: absolute;
+  top: 18%; left: 22%;
+  width: 30%; height: 24%;
+  background: radial-gradient(ellipse, rgba(255,255,255,0.7), transparent 70%);
+  border-radius: 50%;
+}
+.orb-xs {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%,
+      hsl(220 100% 95%) 0%,
+      hsl(234 80% 70%) 20%,
+      hsl(245 75% 50%) 45%,
+      hsl(265 65% 30%) 75%);
+  box-shadow:
+    inset -2px -2px 3px rgba(0,0,0,0.4),
+    0 0 8px hsl(234 80% 55% / 0.45);
+  flex-shrink: 0;
+}

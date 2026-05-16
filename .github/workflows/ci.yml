@@ -11,13 +11,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  quality:
-    name: typecheck / lint / format / test
+  web:
+    name: web — typecheck / lint / format / test
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -28,14 +27,19 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/bun.lockb') }}
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
             ${{ runner.os }}-bun-
 
-      - name: Install dependencies
+      - name: Install root deps
         run: bun install --frozen-lockfile
 
-      - name: Typecheck
+      - name: Install web deps
+        working-directory: web
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck web
+        working-directory: web
         run: bun run typecheck
 
       - name: Lint
@@ -44,5 +48,42 @@ jobs:
       - name: Format check
         run: bun run format:check
 
-      - name: Test
+      - name: Test web
+        working-directory: web
         run: bun run test
+
+  api:
+    name: api — lint / typecheck / test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Install api deps
+        working-directory: api
+        run: uv pip install --system -e ".[dev]"
+
+      - name: Ruff lint
+        working-directory: api
+        run: ruff check .
+
+      - name: Ruff format check
+        working-directory: api
+        run: ruff format --check .
+
+      - name: mypy
+        working-directory: api
+        run: mypy app
+
+      - name: pytest
+        working-directory: api
+        run: pytest --cov=app
