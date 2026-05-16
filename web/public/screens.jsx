@@ -429,22 +429,9 @@ const SummitScreen = ({ go, setTab, ctx }) => {
         </div>
       </div>
 
-      <div className="chat-bar">
-        <div className="chat-wrap">
-          <span className="chat-lead"><Icons.Search size={14}/></span>
-          <input
-            className="chat-input-bare"
-            placeholder="Ask Summit anything…"
-            value={input}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') submitMessage(input); }}
-          />
-          <button className="btn btn-ghost btn-icon" aria-label="Voice"><Icons.Mic size={14} /></button>
-          <button className="btn btn-default btn-icon" aria-label="Send" onClick={() => submitMessage(input)}>
-            <Icons.Send size={13} />
-          </button>
-        </div>
-      </div>
+      <ChatBar placeholder="Ask Summit anything…" projectId={ctx.project?.id} onResponse={({ answer }) => {
+        if (answer) ctx.toast('Summit answered');
+      }} />
     </div>
   );
 };
