@@ -13,7 +13,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-background antialiased">{children}</body>
+      <body style={{ margin: 0, padding: 0, background: '#fff', color: '#000', fontFamily: "'Inter', system-ui, sans-serif" }}>
+        {children}
+      </body>
     </html>
   );
 }
