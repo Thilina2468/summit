@@ -4,6 +4,7 @@ import { hybridSearch } from '@/lib/retrieval/hybrid';
 import { formatContext } from '@/lib/retrieval/format';
 import { getLatestMaster } from '@/db/queries/files';
 import { appendMessage, getOrCreateDefaultConversation } from '@/db/queries/chat';
+import { recordAICall } from '@/lib/ai/cost';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -41,6 +42,7 @@ export async function POST(req: NextRequest) {
 
   // Stream response
   const provider = getAIProvider();
+  const chatStart = Date.now();
   const stream = provider.chat(
     [{ role: 'user', content: message }],
     context,
@@ -63,11 +65,16 @@ export async function POST(req: NextRequest) {
         controller.enqueue(encoder.encode('data: [DONE]\n\n'));
         controller.close();
 
-        // Save assistant message
+        // Save assistant message + log cost
         await appendMessage({
           conversationId: convId,
           role: 'assistant',
           content: fullResponse,
+        });
+        await recordAICall({
+          feature: 'chat',
+          model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b',
+          latencyMs: Date.now() - chatStart,
         });
       } catch (err) {
         controller.error(err);
