@@ -145,8 +145,16 @@ vite.config.ts.timestamp-*
 # Bun
 .bun/
 
-# Local data (dev database, audio storage)
+# Local data (dev database, audio storage, voice recordings)
 .data/
+api/data/*
+!api/data/.gitkeep
+!api/data/storage/
+api/data/storage/*
+!api/data/storage/.gitkeep
+!api/data/storage/voice/
+api/data/storage/voice/*
+!api/data/storage/voice/.gitkeep
 
 # Wrangler
 .wrangler/

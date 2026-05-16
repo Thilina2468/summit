@@ -2,6 +2,7 @@
 
 import json
 import time
+from pathlib import Path
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -10,6 +11,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.ai import get_ai_provider
 from app.ai.provider import MeetingEntities
+from app.config import get_settings
 from app.db.engine import get_session
 from app.db.models import (
     ActionItem,
@@ -46,6 +48,42 @@ def _log(mid: str, step: str, msg: str) -> None:
     print(f"[{ts}] [STEP] pipeline/{step} ({mid[:12]}…) {msg}")
 
 
+_MIME_BY_EXT = {
+    ".webm": "audio/webm",
+    ".wav": "audio/wav",
+    ".mp3": "audio/mpeg",
+    ".ogg": "audio/ogg",
+    ".m4a": "audio/mp4",
+    ".flac": "audio/flac",
+}
+
+
+def _load_audio(meeting: Meeting, mid: str) -> tuple[bytes, str]:
+    """Resolve audio bytes for the meeting; empty bytes trigger the fixture fallback inside the provider.
+
+    Resolution: `{settings.storage_path}/{meeting.audio_key}`. Anything missing,
+    too small to be real audio, or unreadable falls back to the fixture so the
+    pipeline still has something to run on in dev.
+    """
+    if not meeting.audio_key:
+        _log(mid, "transcribe", "no audio_key → using fixture")
+        return b"", "audio/webm"
+
+    path = Path(get_settings().storage_path) / meeting.audio_key
+    if not path.exists():
+        _log(mid, "transcribe", f"audio_key '{meeting.audio_key}' not found at {path} → using fixture")
+        return b"", "audio/webm"
+
+    size = path.stat().st_size
+    if size < 1024:
+        _log(mid, "transcribe", f"audio at {path} is {size}B (likely a stub) → using fixture")
+        return b"", "audio/webm"
+
+    mime = _MIME_BY_EXT.get(path.suffix.lower(), "audio/webm")
+    _log(mid, "transcribe", f"loading {size}B of {mime} from {path}")
+    return path.read_bytes(), mime
+
+
 @router.post("/finalize")
 async def finalize(body: FinalizeBody, session: AsyncSession = Depends(get_session)) -> dict:
     mid = body.meeting_id
@@ -68,7 +106,8 @@ async def finalize(body: FinalizeBody, session: AsyncSession = Depends(get_sessi
         # Step 1: Transcribe
         _log(mid, "transcribe", "Starting…")
         t1 = time.time()
-        result = await provider.transcribe(b"", "audio/webm")
+        audio_bytes, audio_mime = _load_audio(meeting, mid)
+        result = await provider.transcribe(audio_bytes, audio_mime)
         ms1 = int((time.time() - t1) * 1000)
         _log(mid, "transcribe", f"[OK] {ms1}ms — {len(result.segments)} segments")
 

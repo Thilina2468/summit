@@ -21,3 +21,7 @@ api/
 
 # Rust — handled by rustfmt
 desktop/src-tauri/
+
+# Legacy prototype scratch from the Next.js → Vite migration. Not app code
+# (the real frontend is in web/src/). Excluded so CI doesn't block on it.
+web/public/
