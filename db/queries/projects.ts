@@ -12,8 +12,8 @@ export async function listProjects(category?: string) {
       category: projects.category,
       description: projects.description,
       createdAt: projects.createdAt,
-      meetingCount: sql<number>`(SELECT COUNT(*) FROM meetings WHERE meetings.project_id = ${projects.id})`,
-      lastMeetingAt: sql<string | null>`(SELECT MAX(created_at) FROM meetings WHERE meetings.project_id = ${projects.id})`,
+      meetingCount: sql<number>`(SELECT COUNT(*) FROM meetings WHERE meetings.project_id = projects.id)`.as('meeting_count'),
+      lastMeetingAt: sql<string | null>`(SELECT MAX(created_at) FROM meetings WHERE meetings.project_id = projects.id)`.as('last_meeting_at'),
     })
     .from(projects)
     .orderBy(desc(projects.createdAt));
