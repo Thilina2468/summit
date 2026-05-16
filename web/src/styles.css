@@ -98,15 +98,11 @@ input, textarea { font-family: inherit; }
 .stage[data-bg="dark"]  { background: #000; }
 
 .canvas {
-  width: 1440px; height: 1024px;
+  position: absolute;
+  inset: 0;
   background: hsl(var(--background));
   color: hsl(var(--foreground));
-  position: absolute;
-  left: 50%; top: 50%;
   overflow: hidden;
-  transform-origin: 0 0;
-  box-shadow: 0 30px 80px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.04);
-  border-radius: 8px;
   transition: background 0.3s ease, color 0.3s ease;
 }
 
@@ -1451,22 +1447,27 @@ input:focus-visible {
   margin-left: 6px;
 }
 
-/* ===================== Recording top bar ===================== */
+/* ===================== Recording floating bar ===================== */
 .rec-bar {
-  position: absolute; left: 0; right: 0; top: 0;
+  position: relative;
+  pointer-events: auto;
   height: 52px;
-  background: hsl(var(--destructive) / 0.06);
-  border-bottom: 1px solid hsl(var(--destructive) / 0.25);
+  padding: 0 18px;
+  background: hsl(var(--destructive) / 0.08);
+  border: 1px solid hsl(var(--destructive) / 0.25);
+  border-radius: 999px;
   display: flex; align-items: center; justify-content: center;
   gap: 16px;
   z-index: 200;
   font: 500 13px/1 Inter;
   color: hsl(var(--foreground));
+  box-shadow: 0 18px 40px -18px rgba(0,0,0,0.35);
+  backdrop-filter: blur(18px);
   animation: recIn 0.25s ease;
 }
 @keyframes recIn {
-  from { transform: translateY(-100%); }
-  to   { transform: translateY(0); }
+  from { transform: translateY(20px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
 }
 .rec-bar .live {
   display: inline-flex; align-items: center; gap: 8px;

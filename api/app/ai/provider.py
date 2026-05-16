@@ -156,10 +156,23 @@ def get_ai_provider() -> AIProvider:
     if _provider is not None:
         return _provider
 
-    _ = get_settings()
-    from app.ai.groq_provider import GroqProvider
+    settings = get_settings()
+    choice = settings.ai_provider
 
-    _provider = GroqProvider()
+    if choice == "hybrid":
+        from app.ai.hybrid_provider import HybridProvider
+
+        _provider = HybridProvider()
+    elif choice == "ollama":
+        from app.ai.ollama_provider import OllamaProvider
+
+        _provider = OllamaProvider()
+    else:
+        # "groq" and "gemini" both currently resolve to GroqProvider — Gemini
+        # is only used internally for embeddings inside Groq.
+        from app.ai.groq_provider import GroqProvider
+
+        _provider = GroqProvider()
 
     print(f"[AI] Provider: {_provider.name}")
     return _provider

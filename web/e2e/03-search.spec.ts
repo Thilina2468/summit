@@ -33,10 +33,15 @@ test.describe("Search dialog", () => {
     await test.step("dialog handles empty/no-results state", async () => {
       // Either a transcript no-match line, the full empty-state, or the local
       // groups (Quick actions / Pages) will render. We just need the dialog to
-      // still be alive and contain SOMETHING textual.
+      // still be alive and contain SOMETHING textual. We poll because the
+      // search has a 250ms debounce and async fetches behind it.
       const body = dialog.locator(".search-body");
-      const text = (await body.textContent()) ?? "";
-      expect(text.length).toBeGreaterThan(0);
+      await expect
+        .poll(async () => ((await body.textContent()) ?? "").trim().length, {
+          timeout: 5_000,
+          intervals: [100, 250, 500],
+        })
+        .toBeGreaterThan(0);
     });
   });
 

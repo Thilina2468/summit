@@ -44,11 +44,6 @@ interface TimelineItem {
   meeting?: Meeting;
 }
 
-interface PrepCarryover {
-  text: string;
-  who: string;
-}
-
 interface OpenLoop {
   kind: "revised" | "overdue" | "unanswered" | "quiet";
   glyph: string;
@@ -57,12 +52,6 @@ interface OpenLoop {
   sub: string;
   days: number;
 }
-
-const PREP_CARRYOVERS: PrepCarryover[] = [
-  { text: "Update billing integration to flat pricing", who: "Dex" },
-  { text: "Onboarding wireframes ready for review", who: "Adel" },
-  { text: "Escalate SSO vendor through their VP", who: "Sara" },
-];
 
 const FALLBACK_LOOPS: OpenLoop[] = [
   {
@@ -296,76 +285,6 @@ function TimelineStrip({
   );
 }
 
-function PrepCard({
-  nextMeetingTitle,
-  projectName,
-  onStart,
-  onEditAgenda,
-}: {
-  nextMeetingTitle: string;
-  projectName: string;
-  onStart: () => void;
-  onEditAgenda: () => void;
-}) {
-  const [checked, setChecked] = useState<Record<number, boolean>>({});
-
-  return (
-    <div className="prep-card">
-      <div className="bg-orb" />
-      <div className="prep-eyebrow">
-        <span className="dot" /> Prep for next meeting
-      </div>
-      <h2>{nextMeetingTitle}</h2>
-      <div className="prep-meta">
-        <span className="badge badge-outline">{projectName}</span>
-        <span>·</span>
-        <span>Tomorrow, 10:00 AM</span>
-      </div>
-
-      <div className="prep-section-h">
-        Carry-overs <span className="count">{PREP_CARRYOVERS.length}</span>
-      </div>
-      {PREP_CARRYOVERS.map((c, i) => {
-        const isChecked = Boolean(checked[i]);
-        return (
-          <div key={i} className="carryover">
-            <span
-              className={`checkbox ${isChecked ? "checked" : ""}`}
-              onClick={() => setChecked((s) => ({ ...s, [i]: !s[i] }))}
-            />
-            <span
-              className="t"
-              style={{
-                textDecoration: isChecked ? "line-through" : "none",
-                opacity: isChecked ? 0.5 : 1,
-              }}
-            >
-              {c.text}
-            </span>
-            <span className="who">{c.who}</span>
-          </div>
-        );
-      })}
-
-      <div className="recap-snippet">
-        <div>
-          <div className="lbl">Last time you decided</div>
-          Adopt flat $99/seat pricing; beta pushed to Aug 15.
-        </div>
-      </div>
-
-      <div className="prep-actions">
-        <button className="btn btn-outline btn-md" onClick={onEditAgenda}>
-          Edit agenda
-        </button>
-        <button className="btn btn-default btn-md" onClick={onStart}>
-          <Plus size={13} /> Start meeting
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function LoopsCard({ loops }: { loops: OpenLoop[] }) {
   const visible = loops.slice(0, 5);
   return (
@@ -459,16 +378,6 @@ export function DashboardScreen({
   );
 
   const projectName = project?.name ?? "Workspace";
-  const nextMeetingTitle = project ? `Weekly ${projectName} Sync` : "Weekly Sync";
-
-  const handleStart = () => {
-    if (startRecording) startRecording();
-    else toast?.("Start meeting from the home screen");
-  };
-
-  const handleEditAgenda = () => {
-    toast?.("Agenda editor coming soon");
-  };
 
   const goToMeeting = (meeting: Meeting) => {
     onNavigate("meeting", meeting.project_id);
@@ -534,12 +443,6 @@ export function DashboardScreen({
           <TimelineStrip meetings={projectMeetings} onMeeting={goToMeeting} />
 
           <div className="dash-3-cols" style={{ marginTop: 16 }}>
-            <PrepCard
-              nextMeetingTitle={nextMeetingTitle}
-              projectName={projectName}
-              onStart={handleStart}
-              onEditAgenda={handleEditAgenda}
-            />
             <LoopsCard loops={FALLBACK_LOOPS} />
           </div>
 

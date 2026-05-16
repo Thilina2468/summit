@@ -23,9 +23,14 @@ class Settings(BaseSettings):
     ]
 
     # AI
-    ai_provider: Literal["groq"] = "groq"
+    ai_provider: Literal["groq", "gemini", "ollama", "hybrid"] = "hybrid"
     groq_api_key: str | None = None
     gemini_api_key: str | None = None
+
+    # Ollama (self-hosted)
+    ollama_base_url: str = "http://ollama:11434"
+    ollama_chat_model: str = "llama3.2:3b"
+    ollama_embed_model: str = "nomic-embed-text"
 
     # MongoDB
     mongo_url: str = "mongodb://localhost:27017/summit"

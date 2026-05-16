@@ -878,6 +878,7 @@ export function RecordingBar({
   const startedRef = useRef(false);
   const [stopping, setStopping] = useState(false);
   const transcriptRef = useRef<HTMLDivElement | null>(null);
+  const reportedErrorRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!active || !meetingId) {
@@ -888,12 +889,17 @@ export function RecordingBar({
     startedRef.current = true;
     void live.start().catch((err: unknown) => {
       const message = err instanceof Error ? err.message : "Recording failed";
-      if (onError) onError(message);
+      if (onError && reportedErrorRef.current !== message) {
+        reportedErrorRef.current = message;
+        onError(message);
+      }
     });
   }, [active, live, meetingId, onError]);
 
   useEffect(() => {
     if (!live.error) return;
+    if (reportedErrorRef.current === live.error) return;
+    reportedErrorRef.current = live.error;
     if (onError) onError(live.error);
   }, [live.error, onError]);
 

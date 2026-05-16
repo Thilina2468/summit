@@ -23,6 +23,9 @@ services:
       S3_BUCKET_RECORDINGS: recordings
       S3_BUCKET_EXPORTS: exports
       S3_BUCKET_ATTACHMENTS: attachments
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_CHAT_MODEL: llama3.2:3b
+      OLLAMA_EMBED_MODEL: nomic-embed-text
     volumes:
       - ./api/app:/app/app
       - ./api/tests:/app/tests
@@ -34,6 +37,8 @@ services:
       redis:
         condition: service_healthy
       garage-init:
+        condition: service_completed_successfully
+      ollama-init:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8000/health"]
@@ -110,9 +115,39 @@ services:
       GARAGE_ADMIN_TOKEN: summit-dev-admin-token
     restart: "no"
 
+  # ── Ollama (self-hosted LLM + embeddings) ──
+  ollama:
+    image: ollama/ollama:latest
+    container_name: summit-ollama
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # Pulls required models on first start, then exits.
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: summit-ollama-init
+    depends_on:
+      ollama:
+        condition: service_healthy
+    volumes:
+      - ollama-models:/root/.ollama
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["OLLAMA_HOST=http://ollama:11434 ollama pull llama3.2:3b && OLLAMA_HOST=http://ollama:11434 ollama pull nomic-embed-text"]
+    restart: "no"
+
 volumes:
   api-data:
   mongo-data:
   redis-data:
   garage-meta:
   garage-data:
+  ollama-models:

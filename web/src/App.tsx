@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { DashboardScreen } from "@/components/dashboard/DashboardScreen";
 import { SummitScreen } from "@/components/dashboard/SummitScreen";
@@ -35,17 +35,8 @@ type RecordingState = {
   title: string;
 };
 
-function showCanvas(canvas: HTMLDivElement | null) {
-  if (!canvas) return;
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  const scale = Math.min(width / 1440, height / 1024);
-  canvas.style.transform = `translate(-50%, -50%) scale(${scale})`;
-}
-
 export function App() {
   const { theme, setTheme, toggle } = useTheme();
-  const canvasRef = useRef<HTMLDivElement>(null);
 
   const [route, setRoute] = useState<Route>({ name: "home" });
   const [projects, setProjects] = useState<Project[]>([]);
@@ -96,13 +87,6 @@ export function App() {
     const id = window.setTimeout(() => setToast(null), 2400);
     return () => window.clearTimeout(id);
   }, [toast]);
-
-  useLayoutEffect(() => {
-    showCanvas(canvasRef.current);
-    const onResize = () => showCanvas(canvasRef.current);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -204,7 +188,7 @@ export function App() {
 
   return (
     <div className="stage" data-bg={theme}>
-      <div className="canvas" data-theme={theme} ref={canvasRef}>
+      <div className="canvas" data-theme={theme}>
         {route.name === "home" ? <HomeScreen {...shared} /> : null}
         {route.name === "dashboard" ? <DashboardScreen {...shared} onTab={setTab} /> : null}
         {route.name === "summit" ? <SummitScreen {...shared} onTab={setTab} /> : null}
