@@ -1,7 +1,7 @@
-import { eq, and, desc } from 'drizzle-orm';
-import { db } from '../client';
-import { files } from '../schema/files';
-import { fileId as genFileId } from '@/lib/ids';
+import { eq, and, desc } from "drizzle-orm";
+import { db } from "../client";
+import { files } from "../schema/files";
+import { fileId as genFileId } from "@/lib/ids";
 
 export async function listFilesByProject(projectId: string) {
   return db
@@ -15,7 +15,7 @@ export async function getLatestMaster(projectId: string) {
   const rows = await db
     .select()
     .from(files)
-    .where(and(eq(files.projectId, projectId), eq(files.kind, 'master')))
+    .where(and(eq(files.projectId, projectId), eq(files.kind, "master")))
     .orderBy(desc(files.version))
     .limit(1);
   return rows[0] ?? null;
@@ -24,7 +24,7 @@ export async function getLatestMaster(projectId: string) {
 export async function upsertFileVersion(data: {
   projectId: string;
   meetingId?: string;
-  kind: 'master' | 'summary' | 'decisions' | 'actions' | 'risks' | 'custom';
+  kind: "master" | "summary" | "decisions" | "actions" | "risks" | "custom";
   title: string;
   content: string;
   promptVersion?: string;
@@ -33,7 +33,13 @@ export async function upsertFileVersion(data: {
   const existing = await db
     .select()
     .from(files)
-    .where(and(eq(files.projectId, data.projectId), eq(files.kind, data.kind), eq(files.title, data.title)))
+    .where(
+      and(
+        eq(files.projectId, data.projectId),
+        eq(files.kind, data.kind),
+        eq(files.title, data.title),
+      ),
+    )
     .orderBy(desc(files.version))
     .limit(1);
 
@@ -57,7 +63,7 @@ export async function upsertFileVersion(data: {
 export async function createFile(data: {
   projectId: string;
   meetingId?: string;
-  kind: 'master' | 'summary' | 'decisions' | 'actions' | 'risks' | 'custom';
+  kind: "master" | "summary" | "decisions" | "actions" | "risks" | "custom";
   title: string;
   content: string;
 }) {

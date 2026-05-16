@@ -1,23 +1,23 @@
-import { createEnv } from '@t3-oss/env-nextjs';
-import { z } from 'zod';
+import { createEnv } from "@t3-oss/env-nextjs";
+import { z } from "zod";
 
 export const env = createEnv({
   server: {
-    DATABASE_URL: z.string().default('file:.data/summit.db'),
-    AI_PROVIDER: z.enum(['groq', 'gemini', 'ollama']).default('groq'),
+    DATABASE_URL: z.string().default("file:.data/summit.db"),
+    AI_PROVIDER: z.enum(["groq", "gemini", "ollama"]).default("groq"),
     GROQ_API_KEY: z.string().optional(),
     GEMINI_API_KEY: z.string().optional(),
-    OLLAMA_BASE_URL: z.string().default('http://localhost:11434'),
-    OLLAMA_MODEL: z.string().default('qwen3:8b'),
-    OLLAMA_EMBED_MODEL: z.string().default('nomic-embed-text'),
-    STORAGE_PROVIDER: z.enum(['local', 'r2']).default('local'),
+    OLLAMA_BASE_URL: z.string().default("http://localhost:11434"),
+    OLLAMA_MODEL: z.string().default("qwen3:8b"),
+    OLLAMA_EMBED_MODEL: z.string().default("nomic-embed-text"),
+    STORAGE_PROVIDER: z.enum(["local", "r2"]).default("local"),
     R2_ACCOUNT_ID: z.string().optional(),
     R2_ACCESS_KEY_ID: z.string().optional(),
     R2_SECRET_ACCESS_KEY: z.string().optional(),
-    R2_BUCKET: z.string().default('summit-audio'),
+    R2_BUCKET: z.string().default("summit-audio"),
   },
   client: {
-    NEXT_PUBLIC_APP_URL: z.string().default('http://localhost:3000'),
+    NEXT_PUBLIC_APP_URL: z.string().default("http://localhost:3000"),
   },
   runtimeEnv: {
     DATABASE_URL: process.env.DATABASE_URL,

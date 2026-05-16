@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from "next/link";
 
 interface ProjectCardProps {
   id: string;
@@ -27,7 +27,7 @@ export function ProjectCard({
       <div>
         <p className="font-['Inter'] text-[20px] font-semibold text-black">{name}</p>
         <p className="mt-1 font-['Inter'] text-[14px] text-black/50">
-          {meetingCount} meeting{meetingCount !== 1 ? 's' : ''}
+          {meetingCount} meeting{meetingCount !== 1 ? "s" : ""}
         </p>
         {description && (
           <p className="mt-3 line-clamp-3 font-['Inter'] text-[13px] leading-[1.4] text-black/40">
@@ -39,11 +39,7 @@ export function ProjectCard({
         <span className="rounded-full border border-black/20 px-3 py-1 text-[12px] font-medium text-black/60">
           {category}
         </span>
-        {relativeTime && (
-          <span className="text-[12px] text-black/30">
-            Last: {relativeTime}
-          </span>
-        )}
+        {relativeTime && <span className="text-[12px] text-black/30">Last: {relativeTime}</span>}
       </div>
     </Link>
   );

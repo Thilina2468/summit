@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
+import { useState } from "react";
 
 interface Props {
   title: string;
@@ -14,7 +14,13 @@ interface Props {
 function ChevronDown({ size = 14 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <path d="M6 9l6 6 6-6" stroke="black" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M6 9l6 6 6-6"
+        stroke="black"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -22,12 +28,25 @@ function ChevronDown({ size = 14 }: { size?: number }) {
 function ChatUpIcon() {
   return (
     <svg width={14} height={14} viewBox="0 0 24 24" fill="none">
-      <path d="M6 15l6-6 6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M6 15l6-6 6 6"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
 
-export function MeetingDetailView({ title, segments, highlights, decisions, actions, docs }: Props) {
+export function MeetingDetailView({
+  title,
+  segments,
+  highlights,
+  decisions,
+  actions,
+  docs,
+}: Props) {
   const [chatOpen, setChatOpen] = useState(false);
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const [openDoc, setOpenDoc] = useState<Record<number, boolean>>({ 0: true });
@@ -80,10 +99,21 @@ export function MeetingDetailView({ title, segments, highlights, decisions, acti
 
             <div className="section-hdr">Action Items</div>
             {actions.map((a, i) => (
-              <button key={i} className="act-row" onClick={() => toggle(i)} style={{ width: '100%' }}>
-                <span className={`checkbox ${checked[i] ? 'checked' : ''}`} />
+              <button
+                key={i}
+                className="act-row"
+                onClick={() => toggle(i)}
+                style={{ width: "100%" }}
+              >
+                <span className={`checkbox ${checked[i] ? "checked" : ""}`} />
                 <span className="body">
-                  <span className="act-title" style={{ textDecoration: checked[i] ? 'line-through' : 'none', opacity: checked[i] ? 0.5 : 1 }}>
+                  <span
+                    className="act-title"
+                    style={{
+                      textDecoration: checked[i] ? "line-through" : "none",
+                      opacity: checked[i] ? 0.5 : 1,
+                    }}
+                  >
                     {a.t}
                   </span>
                   <span className="act-meta">
@@ -103,16 +133,33 @@ export function MeetingDetailView({ title, segments, highlights, decisions, acti
           <h3>Documents</h3>
           <div className="scroll">
             {docs.map((doc, i) => (
-              <div key={i} className={`doc-card ${openDoc[i] ? 'open' : ''}`} style={{ marginBottom: 10 }}>
+              <div
+                key={i}
+                className={`doc-card ${openDoc[i] ? "open" : ""}`}
+                style={{ marginBottom: 10 }}
+              >
                 <div className="doc-head" onClick={() => setOpenDoc((d) => ({ ...d, [i]: !d[i] }))}>
                   <span className="doc-name">{doc.name}</span>
                   <span className="badge-mini">{doc.badge}</span>
-                  <span style={{ transition: 'transform 0.2s', transform: openDoc[i] ? 'rotate(180deg)' : 'rotate(0deg)' }}>
+                  <span
+                    style={{
+                      transition: "transform 0.2s",
+                      transform: openDoc[i] ? "rotate(180deg)" : "rotate(0deg)",
+                    }}
+                  >
                     <ChevronDown />
                   </span>
                 </div>
                 {openDoc[i] && (
-                  <div style={{ paddingTop: 10, marginTop: 10, borderTop: '1px solid rgba(0,0,0,0.08)', font: '400 12px/1.5 Inter', color: 'rgba(0,0,0,0.6)' }}>
+                  <div
+                    style={{
+                      paddingTop: 10,
+                      marginTop: 10,
+                      borderTop: "1px solid rgba(0,0,0,0.08)",
+                      font: "400 12px/1.5 Inter",
+                      color: "rgba(0,0,0,0.6)",
+                    }}
+                  >
                     {doc.body}
                   </div>
                 )}
@@ -132,13 +179,25 @@ export function MeetingDetailView({ title, segments, highlights, decisions, acti
       {/* ─── Chat overlay ─── */}
       {chatOpen && (
         <div className="chat-overlay">
-          <button className="collapse-btn" onClick={() => setChatOpen(false)} aria-label="Close chat">
+          <button
+            className="collapse-btn"
+            onClick={() => setChatOpen(false)}
+            aria-label="Close chat"
+          >
             <ChevronDown />
           </button>
-          <div className="bubble left" style={{ width: 299 }}>What did we decide about pricing?</div>
-          <div className="bubble left" style={{ width: 453 }}>And when does the trial start?</div>
-          <div className="bubble right" style={{ width: 299 }}>Flat $99 per seat per month.</div>
-          <div className="bubble right" style={{ width: 453 }}>14-day trial, no credit card required.</div>
+          <div className="bubble left" style={{ width: 299 }}>
+            What did we decide about pricing?
+          </div>
+          <div className="bubble left" style={{ width: 453 }}>
+            And when does the trial start?
+          </div>
+          <div className="bubble right" style={{ width: 299 }}>
+            Flat $99 per seat per month.
+          </div>
+          <div className="bubble right" style={{ width: 453 }}>
+            14-day trial, no credit card required.
+          </div>
         </div>
       )}
     </div>

@@ -14,9 +14,7 @@ Hard rules:
 
 
 def _fmt(segments: list[TranscriptSegment]) -> str:
-    return "\n".join(
-        f"[{s.id} @{s.start_ms}ms {s.speaker}] {s.text}" for s in segments
-    )
+    return "\n".join(f"[{s.id} @{s.start_ms}ms {s.speaker}] {s.text}" for s in segments)
 
 
 def extract_decisions(segments: list[TranscriptSegment]) -> str:
@@ -38,7 +36,7 @@ Return JSON: {{ "decisions": [...] }}"""
 def extract_action_items(segments: list[TranscriptSegment], speakers: list[str]) -> str:
     return f"""{PREAMBLE}
 
-Extract all action items. Known speakers: {', '.join(speakers)}
+Extract all action items. Known speakers: {", ".join(speakers)}
 
 For each: title, ownerSpeaker, dueDate (YYYY-MM-DD or null), priority (low/medium/high/urgent), evidence (quote, segmentId, startMs), confidence.
 
@@ -79,7 +77,7 @@ def summarize(segments: list[TranscriptSegment], flavor: str) -> str:
     }
     return f"""{PREAMBLE}
 
-{instructions.get(flavor, instructions['short'])}
+{instructions.get(flavor, instructions["short"])}
 
 Transcript:
 {_fmt(segments)}
@@ -103,7 +101,7 @@ Return JSON: {{ "blockers": [...] }}"""
 
 
 def detect_changes(current_json: str, prior_jsons: list[str]) -> str:
-    priors = "\n\n".join(f"--- Prior {i+1} ---\n{p}" for i, p in enumerate(prior_jsons))
+    priors = "\n\n".join(f"--- Prior {i + 1} ---\n{p}" for i, p in enumerate(prior_jsons))
     return f"""{PREAMBLE}
 
 Compare current meeting entities against prior meetings.
@@ -129,7 +127,7 @@ Merge new findings into the existing master. Rules:
 5. Keep it concise.
 
 Current master:
-{old_master or '(empty — first meeting)'}
+{old_master or "(empty — first meeting)"}
 
 New entities: {entities_json}
 

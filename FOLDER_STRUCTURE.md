@@ -19,25 +19,25 @@ insightloop/
 └─ <root config> # pnpm, turbo, tsconfig, lint, format, hooks
 ```
 
-| Top-level dir   | Purpose                                                                 | Deployable? |
-|-----------------|-------------------------------------------------------------------------|-------------|
-| `apps/web`      | Next.js 15 customer-facing app (App Router, RSC, Server Actions)        | Yes (Vercel)|
-| `apps/docs`     | Optional MDX docs site (public reference)                               | Yes         |
-| `packages/db`   | Drizzle schema, migrations runner, typed queries, RLS policies          | No (library)|
-| `packages/ai`   | Gemini client, prompts, structured-output schemas, RAG, tools           | No          |
-| `packages/stt`  | Deepgram + AssemblyAI adapters behind a common interface                | No          |
-| `packages/jobs` | Trigger.dev tasks (long-running pipeline)                               | Yes (Trigger.dev) |
-| `packages/ui`   | shadcn/ui primitives and design system                                  | No          |
-| `packages/config` | Shared eslint, tsconfig, tailwind preset                              | No          |
-| `packages/schemas` | Zod domain schemas reused across apps + jobs                         | No          |
-| `packages/events` | Domain events, outbox, dispatcher                                     | No          |
-| `packages/analytics` | Telemetry helpers (OTEL, PostHog wrappers)                         | No          |
-| `packages/testing` | Vitest helpers, fixtures, golden eval dataset                        | No          |
-| `infra/migrations` | SQL migrations (Drizzle output)                                      | n/a         |
-| `infra/scripts`    | Ops scripts (backfill, evals, seed)                                  | n/a         |
-| `infra/terraform`  | Optional IaC for R2 buckets, queues, DNS                             | n/a         |
-| `docs/`            | This folder. Long-form engineering + product docs                    | n/a         |
-| `.github/`         | CI: lint, typecheck, test, evals, deploy                             | n/a         |
+| Top-level dir        | Purpose                                                          | Deployable?       |
+| -------------------- | ---------------------------------------------------------------- | ----------------- |
+| `apps/web`           | Next.js 15 customer-facing app (App Router, RSC, Server Actions) | Yes (Vercel)      |
+| `apps/docs`          | Optional MDX docs site (public reference)                        | Yes               |
+| `packages/db`        | Drizzle schema, migrations runner, typed queries, RLS policies   | No (library)      |
+| `packages/ai`        | Gemini client, prompts, structured-output schemas, RAG, tools    | No                |
+| `packages/stt`       | Deepgram + AssemblyAI adapters behind a common interface         | No                |
+| `packages/jobs`      | Trigger.dev tasks (long-running pipeline)                        | Yes (Trigger.dev) |
+| `packages/ui`        | shadcn/ui primitives and design system                           | No                |
+| `packages/config`    | Shared eslint, tsconfig, tailwind preset                         | No                |
+| `packages/schemas`   | Zod domain schemas reused across apps + jobs                     | No                |
+| `packages/events`    | Domain events, outbox, dispatcher                                | No                |
+| `packages/analytics` | Telemetry helpers (OTEL, PostHog wrappers)                       | No                |
+| `packages/testing`   | Vitest helpers, fixtures, golden eval dataset                    | No                |
+| `infra/migrations`   | SQL migrations (Drizzle output)                                  | n/a               |
+| `infra/scripts`      | Ops scripts (backfill, evals, seed)                              | n/a               |
+| `infra/terraform`    | Optional IaC for R2 buckets, queues, DNS                         | n/a               |
+| `docs/`              | This folder. Long-form engineering + product docs                | n/a               |
+| `.github/`           | CI: lint, typecheck, test, evals, deploy                         | n/a               |
 
 The boundary rule is simple: **`apps/` consume `packages/`. `packages/` never import from `apps/`.**
 
@@ -448,16 +448,16 @@ packages/testing/
 
 TypeScript path aliases are declared in `tsconfig.base.json` and mirrored in `next.config.mjs` (`transpilePackages`).
 
-| Alias          | Resolves to             | Use for                                  |
-|----------------|-------------------------|------------------------------------------|
-| `@/*`          | `apps/web/*`            | Anything inside the web app              |
-| `@db/*`        | `packages/db/src/*`     | Drizzle schema, queries, client          |
-| `@ai/*`        | `packages/ai/src/*`     | Gemini client, prompts, RAG              |
-| `@ui/*`        | `packages/ui/src/*`     | UI primitives + tokens                   |
-| `@schemas/*`   | `packages/schemas/src/*`| Shared Zod schemas                       |
-| `@jobs/*`      | `packages/jobs/src/*`   | Trigger.dev tasks                        |
-| `@stt/*`       | `packages/stt/src/*`    | STT adapters                             |
-| `@testing/*`   | `packages/testing/src/*`| Test helpers, fixtures, golden dataset   |
+| Alias        | Resolves to              | Use for                                |
+| ------------ | ------------------------ | -------------------------------------- |
+| `@/*`        | `apps/web/*`             | Anything inside the web app            |
+| `@db/*`      | `packages/db/src/*`      | Drizzle schema, queries, client        |
+| `@ai/*`      | `packages/ai/src/*`      | Gemini client, prompts, RAG            |
+| `@ui/*`      | `packages/ui/src/*`      | UI primitives + tokens                 |
+| `@schemas/*` | `packages/schemas/src/*` | Shared Zod schemas                     |
+| `@jobs/*`    | `packages/jobs/src/*`    | Trigger.dev tasks                      |
+| `@stt/*`     | `packages/stt/src/*`     | STT adapters                           |
+| `@testing/*` | `packages/testing/src/*` | Test helpers, fixtures, golden dataset |
 
 Rules:
 
@@ -468,22 +468,22 @@ Rules:
 
 ## 10. Configuration Files at Repo Root
 
-| File                              | Purpose                                                          |
-|-----------------------------------|------------------------------------------------------------------|
-| `pnpm-workspace.yaml`             | Declares `apps/*` and `packages/*` workspaces                    |
-| `turbo.json`                      | Task pipelines (`build`, `lint`, `test`, `evals`), cache inputs  |
-| `tsconfig.base.json`              | Strict TS settings + path aliases inherited by every package     |
-| `.eslintrc.cjs` or `eslint.config.js` | Root flat-config extending `@insightloop/config/eslint`      |
-| `.prettierrc`                     | Prettier config (singleQuote, trailingComma: all, printWidth 100)|
-| `.editorconfig`                   | Editor defaults (LF, UTF-8, 2-space)                             |
-| `.gitignore`                      | Ignores `.turbo/`, `.next/`, `node_modules/`, `.env*`            |
-| `.gitattributes`                  | LF line endings, binary handling for media fixtures              |
-| `.nvmrc`                          | Pinned Node version (matches Vercel + Trigger.dev runtime)       |
-| `lefthook.yml` or `.husky/`       | Git hooks: pre-commit lint-staged, commit-msg commitlint         |
-| `commitlint.config.js`            | Conventional Commits enforcement                                 |
-| `.changeset/config.json`          | Changeset release config (private vs. published packages)        |
-| `vitest.config.ts`                | Root Vitest config; projects per package                         |
-| `playwright.config.ts`            | Playwright config for `apps/web/e2e/`                            |
+| File                                  | Purpose                                                           |
+| ------------------------------------- | ----------------------------------------------------------------- |
+| `pnpm-workspace.yaml`                 | Declares `apps/*` and `packages/*` workspaces                     |
+| `turbo.json`                          | Task pipelines (`build`, `lint`, `test`, `evals`), cache inputs   |
+| `tsconfig.base.json`                  | Strict TS settings + path aliases inherited by every package      |
+| `.eslintrc.cjs` or `eslint.config.js` | Root flat-config extending `@insightloop/config/eslint`           |
+| `.prettierrc`                         | Prettier config (singleQuote, trailingComma: all, printWidth 100) |
+| `.editorconfig`                       | Editor defaults (LF, UTF-8, 2-space)                              |
+| `.gitignore`                          | Ignores `.turbo/`, `.next/`, `node_modules/`, `.env*`             |
+| `.gitattributes`                      | LF line endings, binary handling for media fixtures               |
+| `.nvmrc`                              | Pinned Node version (matches Vercel + Trigger.dev runtime)        |
+| `lefthook.yml` or `.husky/`           | Git hooks: pre-commit lint-staged, commit-msg commitlint          |
+| `commitlint.config.js`                | Conventional Commits enforcement                                  |
+| `.changeset/config.json`              | Changeset release config (private vs. published packages)         |
+| `vitest.config.ts`                    | Root Vitest config; projects per package                          |
+| `playwright.config.ts`                | Playwright config for `apps/web/e2e/`                             |
 
 ---
 

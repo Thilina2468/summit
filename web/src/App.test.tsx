@@ -8,7 +8,7 @@ describe("App", () => {
   beforeEach(() => {
     globalThis.fetch = vi.fn(() =>
       Promise.resolve(
-        new Response(JSON.stringify({ status: "ok" }), {
+        new Response(JSON.stringify([]), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
@@ -21,11 +21,10 @@ describe("App", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders the title and reports API health", async () => {
+  it("renders the home screen with Summit brand", async () => {
     render(<App />);
-    expect(screen.getByText("summit")).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByText("ok")).toBeInTheDocument();
+      expect(screen.getByText("Summit")).toBeInTheDocument();
     });
   });
 });

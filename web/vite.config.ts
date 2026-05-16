@@ -7,15 +7,14 @@ import { fileURLToPath } from "node:url";
 const host = process.env["TAURI_DEV_HOST"];
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  plugins: [react(), tailwindcss()] as any,
   clearScreen: false,
   server: {
     port: 5173,
     strictPort: true,
     host: host || false,
-    hmr: host
-      ? { protocol: "ws", host, port: 1421 }
-      : undefined,
+    ...(host ? { hmr: { protocol: "ws" as const, host, port: 1421 } } : {}),
     watch: {
       ignored: ["**/src-tauri/**"],
     },
@@ -23,7 +22,7 @@ export default defineConfig({
       "/api": {
         target: process.env["VITE_API_URL"] ?? "http://localhost:8000",
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, ""),
+        rewrite: (path: string) => path.replace(/^\/api/, ""),
       },
     },
   },

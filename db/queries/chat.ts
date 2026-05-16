@@ -1,7 +1,7 @@
-import { eq, desc } from 'drizzle-orm';
-import { db } from '../client';
-import { conversations, messages } from '../schema/conversations';
-import { conversationId as genConvId, messageId as genMsgId } from '@/lib/ids';
+import { eq, desc } from "drizzle-orm";
+import { db } from "../client";
+import { conversations, messages } from "../schema/conversations";
+import { conversationId as genConvId, messageId as genMsgId } from "@/lib/ids";
 
 export async function listConversations(projectId: string) {
   return db
@@ -21,7 +21,7 @@ export async function getOrCreateDefaultConversation(projectId: string) {
   if (existing[0]) return existing[0].id;
 
   const id = genConvId();
-  await db.insert(conversations).values({ id, projectId, title: 'General' });
+  await db.insert(conversations).values({ id, projectId, title: "General" });
   return id;
 }
 
@@ -35,7 +35,7 @@ export async function getConversationMessages(conversationId: string) {
 
 export async function appendMessage(data: {
   conversationId: string;
-  role: 'user' | 'assistant';
+  role: "user" | "assistant";
   content: string;
   citations?: string;
 }) {

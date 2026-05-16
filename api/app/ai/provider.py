@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-import json
-import math
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from typing import Any
 
 from app.config import get_settings
 
@@ -104,7 +101,9 @@ class AIProvider(ABC):
     async def extract_decisions(self, segments: list[TranscriptSegment]) -> list[ExtractedDecision]: ...
 
     @abstractmethod
-    async def extract_action_items(self, segments: list[TranscriptSegment], speakers: list[str]) -> list[ExtractedActionItem]: ...
+    async def extract_action_items(
+        self, segments: list[TranscriptSegment], speakers: list[str]
+    ) -> list[ExtractedActionItem]: ...
 
     @abstractmethod
     async def extract_highlights(self, segments: list[TranscriptSegment]) -> list[ExtractedHighlight]: ...
@@ -119,7 +118,9 @@ class AIProvider(ABC):
     async def detect_changes(self, current: MeetingEntities, prior: list[MeetingEntities]) -> list[DetectedChange]: ...
 
     @abstractmethod
-    async def detect_blockers(self, segments: list[TranscriptSegment], existing: list[dict[str, str]]) -> list[ExtractedBlocker]: ...
+    async def detect_blockers(
+        self, segments: list[TranscriptSegment], existing: list[dict[str, str]]
+    ) -> list[ExtractedBlocker]: ...
 
     @abstractmethod
     async def update_master(self, old_master: str, entities: MeetingEntities, context: list[str]) -> str: ...
@@ -145,9 +146,11 @@ def get_ai_provider() -> AIProvider:
     settings = get_settings()
     if settings.ai_provider == "groq":
         from app.ai.groq_provider import GroqProvider
+
         _provider = GroqProvider()
     elif settings.ai_provider == "gemini":
         from app.ai.gemini_provider import GeminiProvider
+
         _provider = GeminiProvider()
     else:
         raise ValueError(f"Unknown AI provider: {settings.ai_provider}")

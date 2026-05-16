@@ -1,7 +1,7 @@
-import { eq, desc, and } from 'drizzle-orm';
-import { db } from '../client';
-import { meetings } from '../schema/meetings';
-import { meetingId as genMeetingId } from '@/lib/ids';
+import { eq, desc, and } from "drizzle-orm";
+import { db } from "../client";
+import { meetings } from "../schema/meetings";
+import { meetingId as genMeetingId } from "@/lib/ids";
 
 export async function listMeetingsByProject(projectId: string) {
   return db
@@ -23,22 +23,22 @@ export async function getMeeting(id: string) {
 export async function createMeeting(data: {
   projectId: string;
   title?: string;
-  type?: 'in_person' | 'online';
+  type?: "in_person" | "online";
 }) {
   const id = genMeetingId();
   await db.insert(meetings).values({
     id,
     projectId: data.projectId,
     title: data.title ?? null,
-    type: data.type ?? 'in_person',
-    status: 'recording',
+    type: data.type ?? "in_person",
+    status: "recording",
   });
   return id;
 }
 
 export async function updateMeetingStatus(
   id: string,
-  status: 'recording' | 'processing' | 'ready' | 'failed',
+  status: "recording" | "processing" | "ready" | "failed",
   extra?: { durationSec?: number; audioKey?: string; recordedAt?: string },
 ) {
   await db

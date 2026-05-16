@@ -1,7 +1,7 @@
-import { listProjects } from '@/db/queries/projects';
-import { listAllMeetings } from '@/db/queries/meetings';
+import { listProjects } from "@/db/queries/projects";
+import { listAllMeetings } from "@/db/queries/meetings";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const projects = await listProjects();
@@ -18,7 +18,9 @@ export default async function DashboardPage() {
             {projects.map((p) => (
               <div key={p.id} className="dash-row">
                 <span className="name">{p.name}</span>
-                <span className="d-sub">{p.meetingCount} meeting{p.meetingCount !== 1 ? 's' : ''}</span>
+                <span className="d-sub">
+                  {p.meetingCount} meeting{p.meetingCount !== 1 ? "s" : ""}
+                </span>
               </div>
             ))}
           </div>
@@ -31,9 +33,11 @@ export default async function DashboardPage() {
           <div className="list">
             {meetings.map((m) => (
               <div key={m.id} className="dash-row">
-                <span className="name">{m.title ?? 'Untitled'}</span>
+                <span className="name">{m.title ?? "Untitled"}</span>
                 <span className="right">
-                  <span className="d-sub">{m.durationSec ? `${Math.ceil(m.durationSec / 60)} min` : '—'}</span>
+                  <span className="d-sub">
+                    {m.durationSec ? `${Math.ceil(m.durationSec / 60)} min` : "—"}
+                  </span>
                   <span className="status-pill">{m.status}</span>
                 </span>
               </div>
@@ -59,13 +63,15 @@ export default async function DashboardPage() {
 
         {/* Recent Activity */}
         <div className="dash-card" style={{ width: 561, height: 280 }}>
-          <div className="hdr" style={{ marginBottom: 16 }}>Recent Activity</div>
+          <div className="hdr" style={{ marginBottom: 16 }}>
+            Recent Activity
+          </div>
           <div className="list" style={{ marginTop: 0 }}>
             {meetings.slice(0, 3).map((m) => (
               <div key={m.id} className="activity-row">
                 <span className="dot" />
-                <span>{m.title ?? 'Meeting'}</span>
-                <span style={{ marginLeft: 'auto', color: 'var(--t40)' }}>{m.status}</span>
+                <span>{m.title ?? "Meeting"}</span>
+                <span style={{ marginLeft: "auto", color: "var(--t40)" }}>{m.status}</span>
               </div>
             ))}
           </div>

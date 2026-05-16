@@ -62,7 +62,9 @@ export function App() {
       {route === "home" && <HomeScreen {...shared} />}
       {route === "dashboard" && <DashboardScreen {...shared} onTab={setTab} />}
       {route === "summit" && <SummitScreen {...shared} onTab={setTab} />}
-      {route === "meetings" && <MeetingsScreen {...shared} onTab={setTab} onMeeting={openMeeting} />}
+      {route === "meetings" && (
+        <MeetingsScreen {...shared} onTab={setTab} onMeeting={openMeeting} />
+      )}
       {route === "meeting" && currentMeeting && (
         <MeetingDetail meetingId={currentMeeting} {...shared} />
       )}

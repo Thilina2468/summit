@@ -54,7 +54,7 @@
       "endMs": 63000,
       "speaker": "Adel",
       "text": "The backend is on schedule, but the onboarding flow redesign is taking longer than expected. I think we need two more weeks. That pushes the beta to August fifteenth.",
-      "confidence": 0.90
+      "confidence": 0.9
     },
     {
       "id": "seg_fixture_008",

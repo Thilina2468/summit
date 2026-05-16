@@ -6,8 +6,15 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.db.engine import get_session
 from app.db.models import (
-    Project, Meeting, Decision, ActionItem, Blocker, Topic,
-    Speaker, FileDoc, Change,
+    ActionItem,
+    Blocker,
+    Change,
+    Decision,
+    FileDoc,
+    Meeting,
+    Project,
+    Speaker,
+    Topic,
 )
 
 router = APIRouter(prefix="/projects", tags=["stats"])
@@ -22,7 +29,9 @@ async def project_stats(pid: str, session: AsyncSession = Depends(get_session)) 
     meetings = (await session.exec(select(Meeting).where(Meeting.project_id == pid))).all()
     mid_list = [m.id for m in meetings]
 
-    decisions = (await session.exec(select(Decision).where(Decision.meeting_id.in_(mid_list)))).all() if mid_list else []  # type: ignore[union-attr]
+    decisions = (
+        (await session.exec(select(Decision).where(Decision.meeting_id.in_(mid_list)))).all() if mid_list else []
+    )  # type: ignore[union-attr]
     action_items = (await session.exec(select(ActionItem).where(ActionItem.project_id == pid))).all()
     blockers = (await session.exec(select(Blocker).where(Blocker.project_id == pid, Blocker.status == "open"))).all()
     topics = (await session.exec(select(Topic).where(Topic.project_id == pid))).all()

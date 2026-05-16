@@ -1,9 +1,9 @@
-import { createClient } from '@libsql/client';
-import { drizzle } from 'drizzle-orm/libsql';
-import * as schema from './schema';
+import { createClient } from "@libsql/client";
+import { drizzle } from "drizzle-orm/libsql";
+import * as schema from "./schema";
 
 const client = createClient({
-  url: process.env.DATABASE_URL ?? 'file:.data/summit.db',
+  url: process.env.DATABASE_URL ?? "file:.data/summit.db",
 });
 
 export const db = drizzle(client, { schema });

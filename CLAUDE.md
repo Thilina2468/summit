@@ -6,11 +6,11 @@ A meeting summariser with a dashboard, folder organisation, graph/chart views ov
 
 ## Architecture (decided)
 
-| Folder      | Stack                                | Role                                          |
-| ----------- | ------------------------------------ | --------------------------------------------- |
-| `web/`      | Vite + React 19 + TS strict + Tailwind v4 | Frontend. Same bundle in browser and Tauri. |
-| `api/`      | Python 3.12 + FastAPI + uvicorn      | Local backend. Runs in Docker.                |
-| `desktop/`  | Tauri 2 (Rust)                       | Native shell wrapping `web/dist`.             |
+| Folder     | Stack                                     | Role                                        |
+| ---------- | ----------------------------------------- | ------------------------------------------- |
+| `web/`     | Vite + React 19 + TS strict + Tailwind v4 | Frontend. Same bundle in browser and Tauri. |
+| `api/`     | Python 3.12 + FastAPI + uvicorn           | Local backend. Runs in Docker.              |
+| `desktop/` | Tauri 2 (Rust)                            | Native shell wrapping `web/dist`.           |
 
 Orchestration: **Docker Compose** for the api, **Makefile** as the top-level command surface across all three languages. No workspaces, no Turborepo — each folder is self-contained.
 

@@ -23,7 +23,9 @@ export function SummitScreen({ theme, onToggleTheme, onSearch, onNavigate, onTab
       <Topbar
         left={
           <>
-            <button className="btn-icon" onClick={() => onNavigate("home")}><ArrowBack size={15} /></button>
+            <button className="btn-icon" onClick={() => onNavigate("home")}>
+              <ArrowBack size={15} />
+            </button>
             <Brand onClick={() => onNavigate("home")} />
             <Crumb>Summit</Crumb>
           </>

@@ -1,4 +1,4 @@
-import Groq from 'groq-sdk';
+import Groq from "groq-sdk";
 import type {
   AIProvider,
   TranscriptResult,
@@ -10,7 +10,7 @@ import type {
   DetectedChange,
   MeetingEntities,
   ChatMessage,
-} from './provider';
+} from "./provider";
 import {
   extractDecisionsPrompt,
   extractActionItemsPrompt,
@@ -22,13 +22,13 @@ import {
   updateMasterPrompt,
   redactPIIPrompt,
   recapPrompt,
-} from './prompts';
-import { env } from '@/lib/env';
+} from "./prompts";
+import { env } from "@/lib/env";
 
 // Models — all free tier
-const SMART = 'llama-3.3-70b-versatile';   // 1,000 req/day — reasoning
-const FAST = 'llama-3.1-8b-instant';        // 14,400 req/day — cheap tasks
-const WHISPER = 'whisper-large-v3-turbo';    // 2,000 req/day — STT
+const SMART = "llama-3.3-70b-versatile"; // 1,000 req/day — reasoning
+const FAST = "llama-3.1-8b-instant"; // 14,400 req/day — cheap tasks
+const WHISPER = "whisper-large-v3-turbo"; // 2,000 req/day — STT
 
 function getClient(): Groq {
   return new Groq({ apiKey: env.GROQ_API_KEY });
@@ -44,13 +44,13 @@ async function chat(
   const res = await groq.chat.completions.create({
     model,
     messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt },
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
     ],
     temperature: options?.temperature ?? 0.3,
-    ...(options?.jsonMode ? { response_format: { type: 'json_object' } } : {}),
+    ...(options?.jsonMode ? { response_format: { type: "json_object" } } : {}),
   });
-  return res.choices[0]?.message?.content ?? '';
+  return res.choices[0]?.message?.content ?? "";
 }
 
 function parseJSON<T>(text: string, fallback: T): T {
@@ -64,30 +64,33 @@ function parseJSON<T>(text: string, fallback: T): T {
 }
 
 export class GroqProvider implements AIProvider {
-  readonly name = 'groq';
+  readonly name = "groq";
 
   async transcribe(audio: Buffer, mimeType: string): Promise<TranscriptResult> {
     if (audio.length === 0) {
       // No audio — return fixture
-      const { default: fixture } = await import('./fixtures/transcript-kickoff.json');
+      const { default: fixture } = await import("./fixtures/transcript-kickoff.json");
       return fixture as TranscriptResult;
     }
 
     const groq = getClient();
 
     // Convert Buffer to File for Groq SDK
-    const file = new File([audio], 'audio.webm', { type: mimeType });
+    const file = new File([audio], "audio.webm", { type: mimeType });
 
     const res = await groq.audio.transcriptions.create({
       file,
       model: WHISPER,
-      response_format: 'verbose_json',
-      timestamp_granularities: ['segment'],
+      response_format: "verbose_json",
+      timestamp_granularities: ["segment"],
     });
 
     // Map Whisper segments to our format
-    const segments: TranscriptSegment[] = ((res as unknown as { segments?: Array<{ start: number; end: number; text: string }> }).segments ?? []).map((seg, i) => ({
-      id: '',
+    const segments: TranscriptSegment[] = (
+      (res as unknown as { segments?: Array<{ start: number; end: number; text: string }> })
+        .segments ?? []
+    ).map((seg, i) => ({
+      id: "",
       startMs: Math.round(seg.start * 1000),
       endMs: Math.round(seg.end * 1000),
       speaker: `Speaker ${(i % 3) + 1}`, // Whisper doesn't diarize — basic rotation
@@ -97,63 +100,119 @@ export class GroqProvider implements AIProvider {
 
     return {
       segments,
-      language: (res as unknown as { language?: string }).language ?? 'en',
+      language: (res as unknown as { language?: string }).language ?? "en",
       durationMs: segments.length > 0 ? segments[segments.length - 1]!.endMs : 0,
     };
   }
 
   async redactPII(text: string): Promise<string> {
     let redacted = text
-      .replace(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, '<EMAIL>')
-      .replace(/\b\d{3}[-.]?\d{3}[-.]?\d{4}\b/g, '<PHONE>')
-      .replace(/\b\d{3}-\d{2}-\d{4}\b/g, '<SSN>')
-      .replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, '<CARD>');
+      .replace(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, "<EMAIL>")
+      .replace(/\b\d{3}[-.]?\d{3}[-.]?\d{4}\b/g, "<PHONE>")
+      .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "<SSN>")
+      .replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, "<CARD>");
     return redacted;
   }
 
   async extractDecisions(segments: TranscriptSegment[]): Promise<ExtractedDecision[]> {
-    const raw = await chat(SMART, 'You extract structured JSON from meeting transcripts.', extractDecisionsPrompt(segments), { temperature: 0, jsonMode: true });
+    const raw = await chat(
+      SMART,
+      "You extract structured JSON from meeting transcripts.",
+      extractDecisionsPrompt(segments),
+      { temperature: 0, jsonMode: true },
+    );
     const parsed = parseJSON(raw, { decisions: [] });
     return (parsed as { decisions: ExtractedDecision[] }).decisions ?? [];
   }
 
-  async extractActionItems(segments: TranscriptSegment[], speakers: string[]): Promise<ExtractedActionItem[]> {
-    const raw = await chat(SMART, 'You extract structured JSON from meeting transcripts.', extractActionItemsPrompt(segments, speakers), { temperature: 0, jsonMode: true });
+  async extractActionItems(
+    segments: TranscriptSegment[],
+    speakers: string[],
+  ): Promise<ExtractedActionItem[]> {
+    const raw = await chat(
+      SMART,
+      "You extract structured JSON from meeting transcripts.",
+      extractActionItemsPrompt(segments, speakers),
+      { temperature: 0, jsonMode: true },
+    );
     const parsed = parseJSON(raw, { actionItems: [] });
     return (parsed as { actionItems: ExtractedActionItem[] }).actionItems ?? [];
   }
 
   async extractHighlights(segments: TranscriptSegment[]): Promise<ExtractedHighlight[]> {
-    const raw = await chat(SMART, 'You extract structured JSON from meeting transcripts.', extractHighlightsPrompt(segments), { temperature: 0, jsonMode: true });
+    const raw = await chat(
+      SMART,
+      "You extract structured JSON from meeting transcripts.",
+      extractHighlightsPrompt(segments),
+      { temperature: 0, jsonMode: true },
+    );
     const parsed = parseJSON(raw, { highlights: [] });
     return (parsed as { highlights: ExtractedHighlight[] }).highlights ?? [];
   }
 
   async classifyTopics(segments: TranscriptSegment[]): Promise<string[]> {
-    const raw = await chat(FAST, 'You classify meeting topics. Return JSON only.', classifyTopicsPrompt(segments), { temperature: 0, jsonMode: true });
+    const raw = await chat(
+      FAST,
+      "You classify meeting topics. Return JSON only.",
+      classifyTopicsPrompt(segments),
+      { temperature: 0, jsonMode: true },
+    );
     const parsed = parseJSON(raw, { topics: [] });
     return (parsed as { topics: string[] }).topics ?? [];
   }
 
-  async summarize(segments: TranscriptSegment[], flavor: 'short' | 'detailed' | 'bullet' | 'executive'): Promise<string> {
-    return chat(FAST, 'You are a meeting summarizer.', summarizePrompt(segments, flavor), { temperature: 0.3 });
+  async summarize(
+    segments: TranscriptSegment[],
+    flavor: "short" | "detailed" | "bullet" | "executive",
+  ): Promise<string> {
+    return chat(FAST, "You are a meeting summarizer.", summarizePrompt(segments, flavor), {
+      temperature: 0.3,
+    });
   }
 
-  async detectChanges(current: MeetingEntities, prior: MeetingEntities[]): Promise<DetectedChange[]> {
+  async detectChanges(
+    current: MeetingEntities,
+    prior: MeetingEntities[],
+  ): Promise<DetectedChange[]> {
     if (prior.length === 0) return [];
-    const raw = await chat(SMART, 'You detect changes between meetings. Return JSON only.', detectChangesPrompt(JSON.stringify(current), prior.map((p) => JSON.stringify(p))), { temperature: 0, jsonMode: true });
+    const raw = await chat(
+      SMART,
+      "You detect changes between meetings. Return JSON only.",
+      detectChangesPrompt(
+        JSON.stringify(current),
+        prior.map((p) => JSON.stringify(p)),
+      ),
+      { temperature: 0, jsonMode: true },
+    );
     const parsed = parseJSON(raw, { changes: [] });
     return (parsed as { changes: DetectedChange[] }).changes ?? [];
   }
 
-  async detectBlockers(segments: TranscriptSegment[], existingBlockers: Array<{ id: string; description: string }>): Promise<ExtractedBlocker[]> {
-    const raw = await chat(FAST, 'You detect blockers in meetings. Return JSON only.', detectBlockersPrompt(segments, existingBlockers), { temperature: 0, jsonMode: true });
+  async detectBlockers(
+    segments: TranscriptSegment[],
+    existingBlockers: Array<{ id: string; description: string }>,
+  ): Promise<ExtractedBlocker[]> {
+    const raw = await chat(
+      FAST,
+      "You detect blockers in meetings. Return JSON only.",
+      detectBlockersPrompt(segments, existingBlockers),
+      { temperature: 0, jsonMode: true },
+    );
     const parsed = parseJSON(raw, { blockers: [] });
     return (parsed as { blockers: ExtractedBlocker[] }).blockers ?? [];
   }
 
-  async updateMaster(oldMaster: string, newEntities: MeetingEntities, context: string[]): Promise<string> {
-    return chat(SMART, 'You maintain a living project document.', updateMasterPrompt(oldMaster, JSON.stringify(newEntities), context), { temperature: 0.3 });
+  async updateMaster(
+    oldMaster: string,
+    newEntities: MeetingEntities,
+    context: string[],
+  ): Promise<string> {
+    return chat(
+      SMART,
+      "You maintain a living project document.",
+      updateMasterPrompt(oldMaster, JSON.stringify(newEntities), context),
+      { temperature: 0.3 },
+    );
   }
 
   async embed(texts: string[]): Promise<number[][]> {
@@ -161,13 +220,13 @@ export class GroqProvider implements AIProvider {
     // Use Gemini embedding-001 (free, separate quota) if available
     // Otherwise generate simple TF-IDF-style embeddings locally
     try {
-      const { GoogleGenAI } = await import('@google/genai');
+      const { GoogleGenAI } = await import("@google/genai");
       if (env.GEMINI_API_KEY) {
         const ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
         const res = await ai.models.embedContent({
-          model: 'gemini-embedding-001',
+          model: "gemini-embedding-001",
           contents: texts.map((t) => ({ parts: [{ text: t }] })),
-          config: { taskType: 'RETRIEVAL_DOCUMENT', outputDimensionality: 768 },
+          config: { taskType: "RETRIEVAL_DOCUMENT", outputDimensionality: 768 },
         });
         return (res.embeddings ?? []).map((e) => {
           const v = e.values ?? [];
@@ -199,7 +258,7 @@ export class GroqProvider implements AIProvider {
 
   chat(messages: ChatMessage[], context: string[]): ReadableStream<string> {
     const groq = getClient();
-    const systemMsg = `You are Summit, an AI meeting assistant. Use the following context to answer with citations [seg:id].\n\nContext:\n${context.join('\n\n')}`;
+    const systemMsg = `You are Summit, an AI meeting assistant. Use the following context to answer with citations [seg:id].\n\nContext:\n${context.join("\n\n")}`;
 
     return new ReadableStream<string>({
       async start(controller) {
@@ -207,8 +266,11 @@ export class GroqProvider implements AIProvider {
           const stream = await groq.chat.completions.create({
             model: SMART,
             messages: [
-              { role: 'system', content: systemMsg },
-              ...messages.map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content })),
+              { role: "system", content: systemMsg },
+              ...messages.map((m) => ({
+                role: m.role as "user" | "assistant",
+                content: m.content,
+              })),
             ],
             temperature: 0.7,
             stream: true,
@@ -227,6 +289,8 @@ export class GroqProvider implements AIProvider {
   }
 
   async generateRecap(entities: MeetingEntities, tone?: string): Promise<string> {
-    return chat(FAST, 'You generate meeting recaps.', recapPrompt(JSON.stringify(entities), tone), { temperature: 0.3 });
+    return chat(FAST, "You generate meeting recaps.", recapPrompt(JSON.stringify(entities), tone), {
+      temperature: 0.3,
+    });
   }
 }

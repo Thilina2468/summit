@@ -3,7 +3,7 @@ import { useApi } from "@/hooks/use-api";
 import { getMeetingDetail, chatStream } from "@/lib/api";
 import { Topbar, Brand, Crumb } from "@/components/chrome/Topbar";
 import { ChatBar } from "@/components/chrome/ChatBar";
-import { ArrowBack, Chevron, Send, Search } from "@/components/chrome/Icons";
+import { ArrowBack, Chevron, Send } from "@/components/chrome/Icons";
 import type { Theme } from "@/hooks/use-theme";
 
 interface Props {
@@ -62,7 +62,9 @@ export function MeetingDetail({ meetingId, theme, onToggleTheme, onSearch, onNav
       <Topbar
         left={
           <>
-            <button className="btn-icon" onClick={() => onNavigate("meetings")}><ArrowBack size={15} /></button>
+            <button className="btn-icon" onClick={() => onNavigate("meetings")}>
+              <ArrowBack size={15} />
+            </button>
             <Brand onClick={() => onNavigate("home")} />
             <Crumb onClick={() => onNavigate("meetings")}>Meetings</Crumb>
             <Crumb>{meeting?.title ?? "Meeting"}</Crumb>
@@ -88,7 +90,9 @@ export function MeetingDetail({ meetingId, theme, onToggleTheme, onSearch, onNav
                   {segments.map((s) => (
                     <div key={s.id} className="seg-card">
                       <div className="seg-hdr">
-                        <span className={`spk-dot spk-${s.speaker.toLowerCase().replace(/\s+/g, "")}`} />
+                        <span
+                          className={`spk-dot spk-${s.speaker.toLowerCase().replace(/\s+/g, "")}`}
+                        />
                         <span className="seg-spk">{s.speaker}</span>
                         <span className="seg-ts">{fmtMs(s.start_ms)}</span>
                       </div>
@@ -113,7 +117,9 @@ export function MeetingDetail({ meetingId, theme, onToggleTheme, onSearch, onNav
                           <div>
                             <div className="hl-title">{h.label}</div>
                             {h.rationale && <div className="hl-desc">{h.rationale}</div>}
-                            <div className="hl-ts">{fmtMs(h.start_ms)}–{fmtMs(h.end_ms)}</div>
+                            <div className="hl-ts">
+                              {fmtMs(h.start_ms)}–{fmtMs(h.end_ms)}
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -190,7 +196,9 @@ export function MeetingDetail({ meetingId, theme, onToggleTheme, onSearch, onNav
               onChange={(e) => setChatInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleChat()}
             />
-            <button onClick={handleChat} disabled={streaming}><Send size={13} /></button>
+            <button onClick={handleChat} disabled={streaming}>
+              <Send size={13} />
+            </button>
           </div>
         </div>
       )}

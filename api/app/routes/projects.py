@@ -6,7 +6,7 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.db.engine import get_session
-from app.db.models import Project, Meeting
+from app.db.models import Meeting, Project
 from app.ids import project_id
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -32,10 +32,12 @@ async def list_projects(
     for p in projects:
         count_stmt = select(Meeting).where(Meeting.project_id == p.id)
         meetings = (await session.exec(count_stmt)).all()
-        result.append({
-            **p.model_dump(),
-            "meeting_count": len(meetings),
-        })
+        result.append(
+            {
+                **p.model_dump(),
+                "meeting_count": len(meetings),
+            }
+        )
     return result
 
 

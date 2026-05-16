@@ -25,11 +25,13 @@ Design a complete 6-screen web application called **Summit** — an AI-powered m
 ## Shared Components (appear on multiple screens)
 
 ### Back Button (top-left, screens 2–6)
+
 - 52×52px, rounded-12px, fill `#C5C5C5`
 - Contains a left-arrow icon (eva:arrow-back-outline), centered, 38×38px
 - Position: 63px from left, 39px from top
 
 ### Navigation Pill (center-top, screens 2–6)
+
 - Outer container: 523×52px, rounded-15px, fill `#D9D9D9`
 - Inner track: 510×41px, rounded-9px, fill `#BCBCBC`, centered inside outer
 - Three tabs: "Dashboard" | "Summit" | "Meetings"
@@ -39,6 +41,7 @@ Design a complete 6-screen web application called **Summit** — an AI-powered m
 - Center horizontally on the page
 
 ### Bottom Chat Bar (all screens except screen 1)
+
 - Full-width bar: 1440×132px, fill `#E8E8E8`, pinned to bottom
 - Contains centered row (998px wide):
   - Text input: 838×72px, rounded-19px, fill `#999999`
@@ -53,12 +56,14 @@ Design a complete 6-screen web application called **Summit** — an AI-powered m
 **NO back button. NO navigation pill. NO bottom chat bar.** This is the landing/home page.
 
 ### Header (118px tall)
+
 - Left: "Summit" — Inter Bold 36px, black, left-aligned at x=82px, vertically centered
 - Right (vertically centered):
   - Notification bell icon (mingcute:notification-fill), 42×42px, solid black fill, at x=1276px
   - Avatar circle: 51×51px, rounded-full, fill `#CACACA`, at x=1353px
 
 ### Filter Row (at y=144px)
+
 - Left-aligned starting at x=82px, row of 4 pill buttons:
   - **"All"**: 75×51px, rounded-15px, border 2px black, fill `#CACACA` (active state), text Inter Medium 24px
   - **"Saas"**: 102×51px, rounded-15px, border 2px black, NO fill (just border), text Inter Medium 24px
@@ -70,24 +75,28 @@ Design a complete 6-screen web application called **Summit** — an AI-powered m
   - Text: "Create Project" Inter Medium 24px, followed by a + icon (si:add-fill) 29×29px
 
 ### Project Cards (at y=221px)
+
 - 4 cards in a row, starting at x=82px
 - Each card: **318×233px**, rounded-15px, fill `#CACACA`
 - Gap between cards: 17px
 - Card positions: x=82, x=417, x=751, x=1086
 
 **Card 1 content:**
+
 - Title: "Acme Corp" — Inter SemiBold 20px, black, top-left padding 24px
 - Subtitle: "4 meetings" — Inter Regular 14px, black 50% opacity
 - Description: "SaaS product launch — pricing, timeline, and GTM." — Inter Regular 13px, black 40% opacity, 3 lines max
 - Bottom row: pill badge "saas" (border black/20, 12px medium) left, "Last: 3d" text right
 
 **Card 2 content:**
+
 - Title: "Podcast Studio"
 - Subtitle: "1 meeting"
 - Description: "Weekly podcast production and content planning."
 - Badge: "media"
 
 **Card 3 content:**
+
 - Title: "API Gateway"
 - Subtitle: "1 meeting"
 - Description: "Backend infrastructure and API design."
@@ -96,6 +105,7 @@ Design a complete 6-screen web application called **Summit** — an AI-powered m
 **Card 4:** Empty placeholder — just the 318×233 `#CACACA` rounded rectangle, no text.
 
 ### Recent Meetings Section (below cards, ~y=480px)
+
 - Header: "Recent meetings" — Inter Medium 24px, black, at x=82px
 - 4 meeting rows below, each:
   - 1276×64px (from x=82 to x=1358), rounded-12px, border 1px black/10
@@ -103,6 +113,7 @@ Design a complete 6-screen web application called **Summit** — an AI-powered m
   - Right: date "May 10" + duration "3 min" — Inter Regular 14px, black 40%
 
 Row data:
+
 1. "Kickoff — Pricing & Timeline" · May 10 · 3 min
 2. "Pricing Review" · May 12 · 42 min
 3. "Episode 12 Planning" · May 11 · 30 min
@@ -117,6 +128,7 @@ Has: Back button + Nav pill (**"Dashboard" tab active**) + Bottom chat bar
 ### Content area (between header and chat bar)
 
 **Top row** (starting at y=172px, x=59px):
+
 - Card 1: **552×372px**, rounded-13px, fill `#D9D9D9`
   - Header: "Projects" Inter Medium 16px black/50, then big number "3" Inter Bold 64px
   - Below: 3 white/40% rows (rounded-8px, px-4 py-2) listing:
@@ -129,6 +141,7 @@ Has: Back button + Nav pill (**"Dashboard" tab active**) + Bottom chat bar
   - Below: 4 white/40% rows with meeting titles + duration + status pill ("ready" = black bg white text)
 
 **Bottom row** (at y=586px, x=59px):
+
 - Card 3: **357×280px**, rounded-13px, fill `#D9D9D9`
   - "Decisions" header, big number "4", footer "Across all meetings"
 
@@ -146,11 +159,13 @@ Has: Back button + Nav pill (**"Dashboard" tab active**) + Bottom chat bar
 Has: Back button + Nav pill (**"Summit" tab active**) + Bottom chat bar
 
 ### Content: centered circle visualization
+
 - Circle: **314×314px**, rounded-full, fill `#D9D9D9`
 - Centered horizontally and vertically in the content area (between nav and chat bar)
 - Inside circle: "4" Inter Bold 48px centered, "meetings" Inter Medium 16px below
 
 ### Stats row below circle (centered, 40px below circle):
+
 - Three stat columns separated by 1px vertical dividers (black/10):
   - "3" / "Projects"
   - "4" / "Decisions"
@@ -164,9 +179,11 @@ Has: Back button + Nav pill (**"Summit" tab active**) + Bottom chat bar
 Has: Back button + Nav pill (**"Meetings" tab active**) + Bottom chat bar
 
 ### Header text
+
 - "All Meetings" — Inter Medium 36px, black, at x=63px, y=130px
 
 ### Meeting rows (starting at y=212px, x=63px)
+
 - 5 rows, each: **1314×112px**, rounded-20px, fill `#D9D9D9`
 - Gap between rows: 18px (so y positions: 212, 342, 472, 602, 732)
 - Each row content (centered vertically, px-8):
@@ -174,6 +191,7 @@ Has: Back button + Nav pill (**"Meetings" tab active**) + Bottom chat bar
   - Right: Status pill — "ready" = black bg white text rounded-full px-4 py-1.5 13px
 
 Row data:
+
 1. "Kickoff — Pricing & Timeline" · In-person · 3 min · May 10, 2026 → ready
 2. "Pricing Review" · Online · 42 min · May 12, 2026 → ready
 3. "Episode 12 Planning" · In-person · 30 min · May 11, 2026 → ready
@@ -187,11 +205,13 @@ Row data:
 Has: Back button (top-left) + Bottom chat bar. **NO navigation pill** on this screen.
 
 ### Title
+
 - "Meeting 01" — Inter SemiBold 36px, black, centered horizontally, at y=55px
 
 ### Three-column layout (at y=135px)
 
 **Left column — "Sources" (transcript)**
+
 - Position: x=70px, 295×732px, rounded-20px, fill `#D9D9D9`
 - Header: "Sources" Inter Medium 24px centered
 - Content: scrollable list of transcript segments, each in a white/50 rounded-10px card:
@@ -208,6 +228,7 @@ Has: Back button (top-left) + Bottom chat bar. **NO navigation pill** on this sc
     8. **Sara** 01:18 — "One concern — we're blocked on the SSO integration..."
 
 **Center column — "Summary"**
+
 - Position: x=384px, 672×732px, rounded-20px, fill `#D9D9D9`
 - Header: "Summary" Inter Medium 24px centered
 - Content sections with headers (14px semibold uppercase tracking-wide black/40):
@@ -234,6 +255,7 @@ Has: Back button (top-left) + Bottom chat bar. **NO navigation pill** on this sc
     4. ☐ "Draft GDPR data residency one-pager" — Dex · Due: 2026-05-15 · [medium] pill
 
 **Right column — "Documents"**
+
 - Position: x=1075px, 295×732px, rounded-20px, fill `#D9D9D9`
 - Header: "Documents" Inter Medium 24px centered
 - Content: expandable document cards in white/50 rounded-10px:
@@ -241,6 +263,7 @@ Has: Back button (top-left) + Bottom chat bar. **NO navigation pill** on this sc
   2. "Kickoff — Summary" [summary] badge — expandable
 
 ### Floating chat button
+
 - Bottom-right corner: pill button "Chat" with up-chevron, 44px tall, black bg, white text, rounded-full
 
 ---
@@ -250,6 +273,7 @@ Has: Back button (top-left) + Bottom chat bar. **NO navigation pill** on this sc
 **Identical to Screen 5** but with a chat overlay panel visible at the bottom center.
 
 ### Chat Overlay
+
 - Position: centered horizontally, bottom of content area (above the chat bar), width 998px
 - Container: rounded-t-19px (top corners only), fill `#999999`
 - Height: ~213px
@@ -257,6 +281,7 @@ Has: Back button (top-left) + Bottom chat bar. **NO navigation pill** on this sc
 **Top-right corner:** Collapse button — 30×30px, rounded-10px, fill `#D9D9D9`, contains down-chevron icon
 
 **Message bubbles** (inside the overlay):
+
 - User messages: left-aligned, `#D9D9D9` rounded-11px
   - Row 1: 299×42px bubble (left)
   - Row 2: 453×42px bubble (left)

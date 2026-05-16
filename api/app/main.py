@@ -1,7 +1,7 @@
 """Summit API — FastAPI backend with Groq AI."""
 
-from contextlib import asynccontextmanager
 from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,7 +16,7 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     await init_db()
-    print(f"[OK] Database initialized")
+    print("[OK] Database initialized")
     yield
 
 
@@ -36,11 +36,11 @@ app.add_middleware(
 )
 
 # Register routes
-from app.routes.projects import router as projects_router
-from app.routes.meetings import router as meetings_router
 from app.routes.chat import router as chat_router
-from app.routes.search import router as search_router
 from app.routes.finalize import router as finalize_router
+from app.routes.meetings import router as meetings_router
+from app.routes.projects import router as projects_router
+from app.routes.search import router as search_router
 from app.routes.stats import router as stats_router
 
 app.include_router(projects_router)

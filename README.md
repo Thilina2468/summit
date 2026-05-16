@@ -4,11 +4,11 @@
 
 Three pieces, glued together by Docker Compose and a Makefile:
 
-| Folder      | Stack                                | Role                                          |
-| ----------- | ------------------------------------ | --------------------------------------------- |
-| `web/`      | Vite + React 19 + TS + Tailwind v4   | Frontend. Same bundle ships to browser + Tauri. |
-| `api/`      | Python 3.12 + FastAPI + uvicorn      | Local backend. Runs in Docker.                |
-| `desktop/`  | Tauri 2 (Rust)                       | Native shell wrapping `web/dist`.             |
+| Folder     | Stack                              | Role                                            |
+| ---------- | ---------------------------------- | ----------------------------------------------- |
+| `web/`     | Vite + React 19 + TS + Tailwind v4 | Frontend. Same bundle ships to browser + Tauri. |
+| `api/`     | Python 3.12 + FastAPI + uvicorn    | Local backend. Runs in Docker.                  |
+| `desktop/` | Tauri 2 (Rust)                     | Native shell wrapping `web/dist`.               |
 
 See [`docs/adr/0001-tauri-fastapi-docker.md`](./docs/adr/0001-tauri-fastapi-docker.md) for the rationale.
 
@@ -34,21 +34,21 @@ Then open http://localhost:5173. The web app pings `/api/health` (proxied to the
 
 Run `make help` for the full list. Most common:
 
-| Target              | What it does                                          |
-| ------------------- | ----------------------------------------------------- |
-| `make bootstrap`    | Install all deps (web + api). Desktop needs Rust separately. |
-| `make dev`          | Start api in Docker, then run Vite dev server.        |
-| `make dev-web`      | Vite only.                                            |
-| `make dev-api`      | FastAPI locally (no Docker).                          |
-| `make dev-desktop`  | Tauri (spawns Vite dev server automatically).         |
-| `make up` / `down`  | Start / stop the api container.                       |
-| `make logs`         | Tail api logs.                                        |
-| `make build`        | Build web + desktop bundles.                          |
-| `make test`         | Run web (Vitest) + api (pytest) tests.                |
-| `make lint`         | ESLint (web) + ruff (api).                            |
-| `make check`        | Full quality gate: typecheck + lint + format + test.  |
-| `make clean`        | Remove build outputs.                                 |
-| `make nuke`         | Also wipe deps (`node_modules`, `.venv`).             |
+| Target             | What it does                                                 |
+| ------------------ | ------------------------------------------------------------ |
+| `make bootstrap`   | Install all deps (web + api). Desktop needs Rust separately. |
+| `make dev`         | Start api in Docker, then run Vite dev server.               |
+| `make dev-web`     | Vite only.                                                   |
+| `make dev-api`     | FastAPI locally (no Docker).                                 |
+| `make dev-desktop` | Tauri (spawns Vite dev server automatically).                |
+| `make up` / `down` | Start / stop the api container.                              |
+| `make logs`        | Tail api logs.                                               |
+| `make build`       | Build web + desktop bundles.                                 |
+| `make test`        | Run web (Vitest) + api (pytest) tests.                       |
+| `make lint`        | ESLint (web) + ruff (api).                                   |
+| `make check`       | Full quality gate: typecheck + lint + format + test.         |
+| `make clean`       | Remove build outputs.                                        |
+| `make nuke`        | Also wipe deps (`node_modules`, `.venv`).                    |
 
 ## Layout
 

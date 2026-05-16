@@ -1,8 +1,8 @@
-import type { NextConfig } from 'next';
+import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  serverExternalPackages: ['@libsql/client', '@google/genai'],
+  serverExternalPackages: ["@libsql/client", "@google/genai"],
 };
 
 export default nextConfig;

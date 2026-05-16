@@ -9,7 +9,7 @@ import type {
   DetectedChange,
   MeetingEntities,
   ChatMessage,
-} from './provider';
+} from "./provider";
 import {
   extractDecisionsPrompt,
   extractActionItemsPrompt,
@@ -22,17 +22,15 @@ import {
   redactPIIPrompt,
   chatSystemPrompt,
   recapPrompt,
-} from './prompts';
-import {
-  InsightsResultSchema,
-  TopicTagsSchema,
-  BlockerSchema,
-  ChangeSchema,
-} from './schemas';
-import { env } from '@/lib/env';
-import { z } from 'zod';
+} from "./prompts";
+import { InsightsResultSchema, TopicTagsSchema, BlockerSchema, ChangeSchema } from "./schemas";
+import { env } from "@/lib/env";
+import { z } from "zod";
 
-async function ollamaGenerate(prompt: string, options?: { model?: string; temperature?: number; format?: object }): Promise<string> {
+async function ollamaGenerate(
+  prompt: string,
+  options?: { model?: string; temperature?: number; format?: object },
+): Promise<string> {
   const model = options?.model ?? env.OLLAMA_MODEL;
   const body: Record<string, unknown> = {
     model,
@@ -45,8 +43,8 @@ async function ollamaGenerate(prompt: string, options?: { model?: string; temper
   }
 
   const res = await fetch(`${env.OLLAMA_BASE_URL}/api/generate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
 
@@ -58,10 +56,13 @@ async function ollamaGenerate(prompt: string, options?: { model?: string; temper
   return data.response;
 }
 
-async function ollamaChat(messages: Array<{ role: string; content: string }>, options?: { temperature?: number }): Promise<ReadableStream<string>> {
+async function ollamaChat(
+  messages: Array<{ role: string; content: string }>,
+  options?: { temperature?: number },
+): Promise<ReadableStream<string>> {
   const res = await fetch(`${env.OLLAMA_BASE_URL}/api/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       model: env.OLLAMA_MODEL,
       messages,
@@ -85,7 +86,7 @@ async function ollamaChat(messages: Array<{ role: string; content: string }>, op
         return;
       }
       const text = decoder.decode(value, { stream: true });
-      for (const line of text.split('\n')) {
+      for (const line of text.split("\n")) {
         if (!line.trim()) continue;
         try {
           const parsed = JSON.parse(line) as { message?: { content?: string }; done?: boolean };
@@ -106,8 +107,8 @@ async function ollamaChat(messages: Array<{ role: string; content: string }>, op
 
 async function ollamaEmbed(texts: string[]): Promise<number[][]> {
   const res = await fetch(`${env.OLLAMA_BASE_URL}/api/embed`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       model: env.OLLAMA_EMBED_MODEL,
       input: texts,
@@ -134,22 +135,22 @@ function parseJSON<T>(text: string, fallback: T): T {
 }
 
 export class OllamaProvider implements AIProvider {
-  readonly name = 'ollama';
+  readonly name = "ollama";
 
   async transcribe(_audio: Buffer, _mimeType: string): Promise<TranscriptResult> {
     // Ollama can't do STT. Return fixture data.
     // In real dev, use nodejs-whisper or provide pre-transcribed fixtures.
-    const { default: fixture } = await import('./fixtures/transcript-kickoff.json');
+    const { default: fixture } = await import("./fixtures/transcript-kickoff.json");
     return fixture as TranscriptResult;
   }
 
   async redactPII(text: string): Promise<string> {
     // Regex first pass
     let redacted = text
-      .replace(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, '<EMAIL>')
-      .replace(/\b\d{3}[-.]?\d{3}[-.]?\d{4}\b/g, '<PHONE>')
-      .replace(/\b\d{3}-\d{2}-\d{4}\b/g, '<SSN>')
-      .replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, '<CARD>');
+      .replace(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, "<EMAIL>")
+      .replace(/\b\d{3}[-.]?\d{3}[-.]?\d{4}\b/g, "<PHONE>")
+      .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "<SSN>")
+      .replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, "<CARD>");
 
     return redacted;
   }
@@ -187,7 +188,7 @@ export class OllamaProvider implements AIProvider {
 
   async summarize(
     segments: TranscriptSegment[],
-    flavor: 'short' | 'detailed' | 'bullet' | 'executive',
+    flavor: "short" | "detailed" | "bullet" | "executive",
   ): Promise<string> {
     const prompt = summarizePrompt(segments, flavor);
     return ollamaGenerate(prompt, { temperature: 0.3 });
@@ -232,11 +233,14 @@ export class OllamaProvider implements AIProvider {
 
   chat(messages: ChatMessage[], context: string[]): ReadableStream<string> {
     const systemMsg = {
-      role: 'system',
-      content: `You are Summit, an AI meeting assistant. Use the following context to answer questions with citations.\n\nContext:\n${context.join('\n\n')}`,
+      role: "system",
+      content: `You are Summit, an AI meeting assistant. Use the following context to answer questions with citations.\n\nContext:\n${context.join("\n\n")}`,
     };
 
-    const ollamaMessages = [systemMsg, ...messages.map((m) => ({ role: m.role, content: m.content }))];
+    const ollamaMessages = [
+      systemMsg,
+      ...messages.map((m) => ({ role: m.role, content: m.content })),
+    ];
 
     // Return a stream that will be consumed
     let streamPromise: Promise<ReadableStream<string>> | null = null;

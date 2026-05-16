@@ -1,19 +1,19 @@
-import type { AIProvider } from './provider';
-import { env } from '@/lib/env';
+import type { AIProvider } from "./provider";
+import { env } from "@/lib/env";
 
 let _provider: AIProvider | null = null;
 
 export function getAIProvider(): AIProvider {
   if (_provider) return _provider;
 
-  if (env.AI_PROVIDER === 'groq') {
-    const { GroqProvider } = require('./groq-provider') as typeof import('./groq-provider');
+  if (env.AI_PROVIDER === "groq") {
+    const { GroqProvider } = require("./groq-provider") as typeof import("./groq-provider");
     _provider = new GroqProvider();
-  } else if (env.AI_PROVIDER === 'gemini') {
-    const { GeminiProvider } = require('./gemini-provider') as typeof import('./gemini-provider');
+  } else if (env.AI_PROVIDER === "gemini") {
+    const { GeminiProvider } = require("./gemini-provider") as typeof import("./gemini-provider");
     _provider = new GeminiProvider();
   } else {
-    const { OllamaProvider } = require('./ollama-provider') as typeof import('./ollama-provider');
+    const { OllamaProvider } = require("./ollama-provider") as typeof import("./ollama-provider");
     _provider = new OllamaProvider();
   }
 
@@ -21,7 +21,7 @@ export function getAIProvider(): AIProvider {
   return _provider;
 }
 
-export type { AIProvider } from './provider';
+export type { AIProvider } from "./provider";
 export type {
   TranscriptResult,
   TranscriptSegment,
@@ -34,4 +34,4 @@ export type {
   ChatMessage,
   InsightsResult,
   Citation,
-} from './provider';
+} from "./provider";

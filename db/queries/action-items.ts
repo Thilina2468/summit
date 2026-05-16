@@ -1,6 +1,6 @@
-import { eq, desc, and } from 'drizzle-orm';
-import { db } from '../client';
-import { actionItems } from '../schema/action-items';
+import { eq, desc, and } from "drizzle-orm";
+import { db } from "../client";
+import { actionItems } from "../schema/action-items";
 
 export async function listActionItemsByProject(
   projectId: string,
@@ -30,8 +30,8 @@ export async function insertActionItem(data: {
   title: string;
   ownerSpeaker?: string;
   dueDate?: string;
-  priority?: 'low' | 'medium' | 'high' | 'urgent';
-  status?: 'open' | 'in_progress' | 'done' | 'cancelled';
+  priority?: "low" | "medium" | "high" | "urgent";
+  status?: "open" | "in_progress" | "done" | "cancelled";
   evidence?: string;
   confidence?: number;
 }) {
@@ -41,7 +41,7 @@ export async function insertActionItem(data: {
 export async function updateActionItem(
   id: string,
   data: {
-    status?: 'open' | 'in_progress' | 'done' | 'cancelled';
+    status?: "open" | "in_progress" | "done" | "cancelled";
     ownerSpeaker?: string;
     dueDate?: string;
   },

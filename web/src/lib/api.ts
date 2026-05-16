@@ -17,11 +17,12 @@ async function get<T>(path: string): Promise<T> {
 }
 
 async function post<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(url(path), {
+  const init: RequestInit = {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  };
+  if (body) init.body = JSON.stringify(body);
+  const res = await fetch(url(path), init);
   if (!res.ok) throw new Error(`POST ${path} → ${res.status}`);
   return res.json();
 }
@@ -57,9 +58,9 @@ export const deleteMeeting = (id: string) => del(`/meetings/${id}`);
 
 // ── Search ──
 export const search = (projectId: string, q: string) =>
-  get<{ results: SearchResult[] }>(`/search?project_id=${projectId}&q=${encodeURIComponent(q)}`).then(
-    (r) => r.results,
-  );
+  get<{ results: SearchResult[] }>(
+    `/search?project_id=${projectId}&q=${encodeURIComponent(q)}`,
+  ).then((r) => r.results);
 
 // ── Chat (SSE stream) ──
 export async function* chatStream(projectId: string, message: string): AsyncGenerator<string> {

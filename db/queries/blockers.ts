@@ -1,12 +1,12 @@
-import { eq, and } from 'drizzle-orm';
-import { db } from '../client';
-import { blockers } from '../schema/blockers';
+import { eq, and } from "drizzle-orm";
+import { db } from "../client";
+import { blockers } from "../schema/blockers";
 
 export async function listOpenBlockers(projectId: string) {
   return db
     .select()
     .from(blockers)
-    .where(and(eq(blockers.projectId, projectId), eq(blockers.status, 'open')));
+    .where(and(eq(blockers.projectId, projectId), eq(blockers.status, "open")));
 }
 
 export async function listBlockersByMeeting(meetingId: string) {
@@ -26,6 +26,6 @@ export async function insertBlocker(data: {
 export async function resolveBlocker(id: string, resolutionMeetingId: string) {
   await db
     .update(blockers)
-    .set({ status: 'resolved', resolutionMeetingId })
+    .set({ status: "resolved", resolutionMeetingId })
     .where(eq(blockers.id, id));
 }

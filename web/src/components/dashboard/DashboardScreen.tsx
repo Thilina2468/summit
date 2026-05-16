@@ -3,7 +3,7 @@ import { listProjects, listMeetings } from "@/lib/api";
 import { Topbar, Brand, Crumb } from "@/components/chrome/Topbar";
 import { NavPill } from "@/components/chrome/NavPill";
 import { ChatBar } from "@/components/chrome/ChatBar";
-import { ArrowBack, TrendUp } from "@/components/chrome/Icons";
+import { ArrowBack } from "@/components/chrome/Icons";
 import type { Theme } from "@/hooks/use-theme";
 
 interface Props {
@@ -26,7 +26,9 @@ export function DashboardScreen({ theme, onToggleTheme, onSearch, onNavigate, on
       <Topbar
         left={
           <>
-            <button className="btn-icon" onClick={() => onNavigate("home")}><ArrowBack size={15} /></button>
+            <button className="btn-icon" onClick={() => onNavigate("home")}>
+              <ArrowBack size={15} />
+            </button>
             <Brand onClick={() => onNavigate("home")} />
             <Crumb>Dashboard</Crumb>
           </>
@@ -61,7 +63,9 @@ export function DashboardScreen({ theme, onToggleTheme, onSearch, onNavigate, on
                 {(meetings ?? []).slice(0, 4).map((m) => (
                   <div key={m.id} className="dash-row">
                     <span>{m.title ?? "Untitled"}</span>
-                    <span className="dash-sub">{m.duration_sec ? `${Math.ceil(m.duration_sec / 60)}m` : "—"}</span>
+                    <span className="dash-sub">
+                      {m.duration_sec ? `${Math.ceil(m.duration_sec / 60)}m` : "—"}
+                    </span>
                     <span className="status-pill">{m.status}</span>
                   </div>
                 ))}
@@ -86,7 +90,9 @@ export function DashboardScreen({ theme, onToggleTheme, onSearch, onNavigate, on
                   <div key={m.id} className="dash-row">
                     <span className="dot-sm" />
                     <span>{m.title}</span>
-                    <span className="dash-sub" style={{ marginLeft: "auto" }}>{m.status}</span>
+                    <span className="dash-sub" style={{ marginLeft: "auto" }}>
+                      {m.status}
+                    </span>
                   </div>
                 ))}
               </div>

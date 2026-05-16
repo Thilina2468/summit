@@ -1,7 +1,6 @@
 """All 14 SQLModel tables — mirrors the Drizzle schema 1:1."""
 
 from datetime import datetime
-from typing import Optional
 
 from sqlmodel import Field, SQLModel
 
@@ -16,7 +15,7 @@ class Project(SQLModel, table=True):
     id: str = Field(primary_key=True)
     name: str
     category: str = "other"  # saas | media | web-service | other
-    description: Optional[str] = None
+    description: str | None = None
     created_at: str = Field(default_factory=_now)
 
 
@@ -25,12 +24,12 @@ class Meeting(SQLModel, table=True):
     __tablename__ = "meetings"
     id: str = Field(primary_key=True)
     project_id: str = Field(foreign_key="projects.id")
-    title: Optional[str] = None
+    title: str | None = None
     type: str = "in_person"  # in_person | online
-    duration_sec: Optional[int] = None
+    duration_sec: int | None = None
     status: str = "recording"  # recording | processing | ready | failed
-    audio_key: Optional[str] = None
-    recorded_at: Optional[str] = None
+    audio_key: str | None = None
+    recorded_at: str | None = None
     created_at: str = Field(default_factory=_now)
 
 
@@ -43,8 +42,8 @@ class TranscriptSegment(SQLModel, table=True):
     end_ms: int
     speaker: str
     text: str
-    confidence: Optional[float] = None
-    embedding: Optional[str] = None  # JSON float array
+    confidence: float | None = None
+    embedding: str | None = None  # JSON float array
 
 
 # ── Speakers ──
@@ -53,7 +52,7 @@ class Speaker(SQLModel, table=True):
     id: str = Field(primary_key=True)
     project_id: str = Field(foreign_key="projects.id")
     label: str
-    resolved_name: Optional[str] = None
+    resolved_name: str | None = None
     total_talk_ms: int = 0
     turn_count: int = 0
     created_at: str = Field(default_factory=_now)
@@ -64,12 +63,12 @@ class FileDoc(SQLModel, table=True):
     __tablename__ = "files"
     id: str = Field(primary_key=True)
     project_id: str = Field(foreign_key="projects.id")
-    meeting_id: Optional[str] = Field(default=None, foreign_key="meetings.id")
+    meeting_id: str | None = Field(default=None, foreign_key="meetings.id")
     kind: str  # master | summary | decisions | actions | risks | custom
     title: str
     content: str
     version: int = 1
-    prompt_version: Optional[str] = None
+    prompt_version: str | None = None
     created_at: str = Field(default_factory=_now)
 
 
@@ -78,13 +77,13 @@ class Decision(SQLModel, table=True):
     __tablename__ = "decisions"
     id: str = Field(primary_key=True)
     meeting_id: str = Field(foreign_key="meetings.id")
-    topic_id: Optional[str] = None
+    topic_id: str | None = None
     statement: str
-    rationale: Optional[str] = None
-    dissenters: Optional[str] = None  # JSON
-    citations: Optional[str] = None  # JSON
+    rationale: str | None = None
+    dissenters: str | None = None  # JSON
+    citations: str | None = None  # JSON
     status: str = "active"  # active | revised | reversed
-    confidence: Optional[float] = None
+    confidence: float | None = None
     created_at: str = Field(default_factory=_now)
 
 
@@ -95,12 +94,12 @@ class ActionItem(SQLModel, table=True):
     meeting_id: str = Field(foreign_key="meetings.id")
     project_id: str = Field(foreign_key="projects.id")
     title: str
-    owner_speaker: Optional[str] = None
-    due_date: Optional[str] = None
+    owner_speaker: str | None = None
+    due_date: str | None = None
     priority: str = "medium"  # low | medium | high | urgent
     status: str = "open"  # open | in_progress | done | cancelled
-    evidence: Optional[str] = None  # JSON
-    confidence: Optional[float] = None
+    evidence: str | None = None  # JSON
+    confidence: float | None = None
     created_at: str = Field(default_factory=_now)
 
 
@@ -112,7 +111,7 @@ class Highlight(SQLModel, table=True):
     start_ms: int
     end_ms: int
     label: str
-    rationale: Optional[str] = None
+    rationale: str | None = None
     created_at: str = Field(default_factory=_now)
 
 
@@ -122,7 +121,7 @@ class Topic(SQLModel, table=True):
     id: str = Field(primary_key=True)
     project_id: str = Field(foreign_key="projects.id")
     name: str
-    parent_id: Optional[str] = None
+    parent_id: str | None = None
     created_at: str = Field(default_factory=_now)
 
 
@@ -139,9 +138,9 @@ class Blocker(SQLModel, table=True):
     project_id: str = Field(foreign_key="projects.id")
     meeting_id: str = Field(foreign_key="meetings.id")
     description: str
-    owner: Optional[str] = None
+    owner: str | None = None
     status: str = "open"  # open | resolved
-    resolution_meeting_id: Optional[str] = None
+    resolution_meeting_id: str | None = None
     created_at: str = Field(default_factory=_now)
 
 
@@ -155,8 +154,8 @@ class Change(SQLModel, table=True):
     entity_type: str
     entity_id: str
     description: str
-    before_snapshot: Optional[str] = None
-    after_snapshot: Optional[str] = None
+    before_snapshot: str | None = None
+    after_snapshot: str | None = None
     created_at: str = Field(default_factory=_now)
 
 
@@ -175,7 +174,7 @@ class Message(SQLModel, table=True):
     conversation_id: str = Field(foreign_key="conversations.id")
     role: str  # user | assistant
     content: str
-    citations: Optional[str] = None  # JSON
+    citations: str | None = None  # JSON
     created_at: str = Field(default_factory=_now)
 
 
@@ -190,5 +189,5 @@ class AICall(SQLModel, table=True):
     cached_tokens: int = 0
     cost_usd: float = 0.0
     latency_ms: int = 0
-    meeting_id: Optional[str] = None
+    meeting_id: str | None = None
     created_at: str = Field(default_factory=_now)

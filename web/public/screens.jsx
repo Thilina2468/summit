@@ -5,36 +5,59 @@ const { useState } = React;
 const TopRight = ({ ctx, extra }) => (
   <>
     {extra}
-    <button className="btn btn-ghost btn-icon" aria-label="Search" onClick={ctx.openSearch}><Icons.Search size={14}/></button>
-    <button className="btn btn-ghost btn-icon" aria-label="Notifications" onClick={ctx.openNotifications}>
-      <Icons.Bell size={14}/>
-      <span style={{ position: 'absolute', top: 3, right: 3, width: 6, height: 6, borderRadius: '50%', background: 'hsl(var(--indigo))', boxShadow: '0 0 0 2px hsl(var(--background))' }}/>
+    <button className="btn btn-ghost btn-icon" aria-label="Search" onClick={ctx.openSearch}>
+      <Icons.Search size={14} />
+    </button>
+    <button
+      className="btn btn-ghost btn-icon"
+      aria-label="Notifications"
+      onClick={ctx.openNotifications}
+    >
+      <Icons.Bell size={14} />
+      <span
+        style={{
+          position: "absolute",
+          top: 3,
+          right: 3,
+          width: 6,
+          height: 6,
+          borderRadius: "50%",
+          background: "hsl(var(--indigo))",
+          boxShadow: "0 0 0 2px hsl(var(--background))",
+        }}
+      />
     </button>
     <ThemeToggle theme={ctx.theme} onChange={ctx.setTheme} />
-    <div style={{ width: 1, height: 18, background: 'hsl(var(--border))', margin: '0 4px' }} />
-    <button className="btn btn-ghost" style={{ padding: 0, borderRadius: '50%' }} onClick={ctx.openAvatar}>
+    <div style={{ width: 1, height: 18, background: "hsl(var(--border))", margin: "0 4px" }} />
+    <button
+      className="btn btn-ghost"
+      style={{ padding: 0, borderRadius: "50%" }}
+      onClick={ctx.openAvatar}
+    >
       <div className="avatar avatar-grad">JS</div>
     </button>
   </>
 );
 
-const ProjectCrumb = ({ ctx }) => (
-  <Crumb>{ctx.project ? ctx.project.title : 'Workspace'}</Crumb>
-);
+const ProjectCrumb = ({ ctx }) => <Crumb>{ctx.project ? ctx.project.title : "Workspace"}</Crumb>;
 
 /* ===== Screen 1 — Home ===== */
 const HomeScreen = ({ go, ctx, goToProject }) => {
-  const [filter, setFilter] = useState('All');
+  const [filter, setFilter] = useState("All");
 
-  const kindForFilter = { 'All': null, 'Saas': 'saas', 'Media': 'media', 'Web Service': 'web' };
-  const visibleProjects = filter === 'All'
-    ? PROJECTS
-    : PROJECTS.filter(p => p.kind === kindForFilter[filter]);
+  const kindForFilter = { All: null, Saas: "saas", Media: "media", "Web Service": "web" };
+  const visibleProjects =
+    filter === "All" ? PROJECTS : PROJECTS.filter((p) => p.kind === kindForFilter[filter]);
 
   return (
     <div className="screen" data-screen-label="01 Home">
       <Topbar
-        left={<><Brand /><Crumb>Workspace</Crumb></>}
+        left={
+          <>
+            <Brand />
+            <Crumb>Workspace</Crumb>
+          </>
+        }
         right={<TopRight ctx={ctx} />}
       />
 
@@ -46,27 +69,47 @@ const HomeScreen = ({ go, ctx, goToProject }) => {
               <p>4 meetings captured this week · 3 active projects · 4 open action items</p>
             </div>
             <button className="btn btn-default btn-md" onClick={ctx.openNewProject}>
-              <Icons.Plus size={13}/> New project
+              <Icons.Plus size={13} /> New project
             </button>
           </div>
 
           <div className="filter-row">
             <div className="tabs">
-              {['All', 'Saas', 'Media', 'Web Service'].map(p => (
-                <button key={p} className={`tab ${filter === p ? 'active' : ''}`} onClick={() => setFilter(p)}>{p}</button>
+              {["All", "Saas", "Media", "Web Service"].map((p) => (
+                <button
+                  key={p}
+                  className={`tab ${filter === p ? "active" : ""}`}
+                  onClick={() => setFilter(p)}
+                >
+                  {p}
+                </button>
               ))}
             </div>
             <div className="spacer" />
-            <button className="btn btn-outline btn-sm" onClick={() => ctx.toast('Filter coming soon')}><Icons.Filter size={13}/> Filter</button>
-            <button className="btn btn-outline btn-sm" onClick={() => ctx.toast('Sort coming soon')}><Icons.Sort size={13}/> Sort</button>
+            <button
+              className="btn btn-outline btn-sm"
+              onClick={() => ctx.toast("Filter coming soon")}
+            >
+              <Icons.Filter size={13} /> Filter
+            </button>
+            <button
+              className="btn btn-outline btn-sm"
+              onClick={() => ctx.toast("Sort coming soon")}
+            >
+              <Icons.Sort size={13} /> Sort
+            </button>
           </div>
 
           <div className="section-title">Recent meetings · 4</div>
           <div className="list">
             {RECENT.map((m, i) => {
-              const proj = PROJECTS.find(p => p.title === m.project);
+              const proj = PROJECTS.find((p) => p.title === m.project);
               return (
-                <button key={i} className="list-row" onClick={() => proj ? goToProject(proj.id, 'meeting') : go('meeting')}>
+                <button
+                  key={i}
+                  className="list-row"
+                  onClick={() => (proj ? goToProject(proj.id, "meeting") : go("meeting"))}
+                >
                   <span className="dot" />
                   <span className="title">{m.title}</span>
                   <span className="meta">
@@ -89,12 +132,17 @@ const HomeScreen = ({ go, ctx, goToProject }) => {
 const DashboardCard1 = ({ go, ctx }) => {
   const [checked, setChecked] = useState({});
   const totalOpen = WEEK_TASKS.reduce((n, d) => n + d.items.length, 0);
-  const urgent = WEEK_TASKS.reduce((n, d) => n + d.items.filter(t => t.prio === 'urgent').length, 0);
+  const urgent = WEEK_TASKS.reduce(
+    (n, d) => n + d.items.filter((t) => t.prio === "urgent").length,
+    0,
+  );
   return (
     <div className="dcard">
       <div className="h">
         <span className="t">This week</span>
-        <span className="num"><strong>{totalOpen}</strong> open · {urgent} urgent</span>
+        <span className="num">
+          <strong>{totalOpen}</strong> open · {urgent} urgent
+        </span>
       </div>
       <div className="body">
         {WEEK_TASKS.map((d, di) => (
@@ -107,10 +155,10 @@ const DashboardCard1 = ({ go, ctx }) => {
               const key = `${di}-${i}`;
               const isDone = !!checked[key];
               return (
-                <div key={key} className={`task ${isDone ? 'done' : ''}`}>
+                <div key={key} className={`task ${isDone ? "done" : ""}`}>
                   <span
-                    className={`checkbox ${isDone ? 'checked' : ''}`}
-                    onClick={() => setChecked(c => ({ ...c, [key]: !c[key] }))}
+                    className={`checkbox ${isDone ? "checked" : ""}`}
+                    onClick={() => setChecked((c) => ({ ...c, [key]: !c[key] }))}
                   />
                   <span className="t">{it.t}</span>
                   <span className="right">
@@ -124,42 +172,60 @@ const DashboardCard1 = ({ go, ctx }) => {
         ))}
       </div>
       <div className="ftr">
-        <span style={{ font: '450 11.5px/1 Inter', color: 'hsl(var(--muted-foreground))' }}>Across all projects</span>
-        <button className="ftr-link">View all <Icons.ArrowRight size={11}/></button>
+        <span style={{ font: "450 11.5px/1 Inter", color: "hsl(var(--muted-foreground))" }}>
+          Across all projects
+        </span>
+        <button className="ftr-link">
+          View all <Icons.ArrowRight size={11} />
+        </button>
       </div>
     </div>
   );
 };
 
 const DashboardCard2 = ({ ctx }) => {
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState("");
   const submit = () => {
     if (!q.trim()) return;
     ctx.toast(`Asked Summit: “${q}”`);
-    setQ('');
+    setQ("");
   };
   return (
     <div className="ask-card">
       <div className="bg-orb" />
       <div className="body-area">
-        <span className="eyebrow"><span className="dot" /> Ask the agent</span>
+        <span className="eyebrow">
+          <span className="dot" /> Ask the agent
+        </span>
         <h2>Ask anything across your meetings.</h2>
         <div className="ask-input">
-          <span className="lead"><Icons.Sparkle size={14}/></span>
+          <span className="lead">
+            <Icons.Sparkle size={14} />
+          </span>
           <input
             placeholder="Ask anything across your meetings…"
             value={q}
-            onChange={e => setQ(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') submit(); }}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") submit();
+            }}
           />
           <button className="go" onClick={submit} aria-label="Ask">
-            <Icons.ArrowRight size={14}/>
+            <Icons.ArrowRight size={14} />
           </button>
         </div>
         <div className="ask-chips">
-          {SUGGESTED_QUERIES.map(s => (
-            <button key={s} className="ask-chip" onClick={() => { setQ(s); }}>
-              <span className="ico"><Icons.Sparkle size={11}/></span>
+          {SUGGESTED_QUERIES.map((s) => (
+            <button
+              key={s}
+              className="ask-chip"
+              onClick={() => {
+                setQ(s);
+              }}
+            >
+              <span className="ico">
+                <Icons.Sparkle size={11} />
+              </span>
               {s}
             </button>
           ))}
@@ -178,7 +244,9 @@ const DashboardCard3 = ({ ctx, go }) => (
     <div className="body" style={{ paddingTop: 4 }}>
       {ATTENTION.map((a, i) => (
         <button key={i} className={`attn-row ${a.kind}`}>
-          <span className="ico-tile" aria-hidden>{a.glyph}</span>
+          <span className="ico-tile" aria-hidden>
+            {a.glyph}
+          </span>
           <div className="body">
             <div className="t">{a.label}</div>
             <div className="s">{a.sub}</div>
@@ -188,19 +256,23 @@ const DashboardCard3 = ({ ctx, go }) => (
       ))}
     </div>
     <div className="ftr">
-      <span style={{ font: '450 11.5px/1 Inter', color: 'hsl(var(--muted-foreground))' }}>4 items</span>
-      <button className="ftr-link">Resolve all <Icons.ArrowRight size={11}/></button>
+      <span style={{ font: "450 11.5px/1 Inter", color: "hsl(var(--muted-foreground))" }}>
+        4 items
+      </span>
+      <button className="ftr-link">
+        Resolve all <Icons.ArrowRight size={11} />
+      </button>
     </div>
   </div>
 );
 
 const DashboardCard4 = ({ ctx, go }) => {
-  const [tab, setTab] = useState('Recent');
+  const [tab, setTab] = useState("Recent");
   const topDecisionByMeeting = {
-    'Kickoff — Pricing & Timeline': 'Adopt flat $99/seat/month pricing model.',
-    'Episode 12 Planning':           'Pre-record the intro segment this week.',
-    'Pricing Review':                'Lock 14-day trial, no credit card required.',
-    'API Design Review':             'Use cursor-based pagination across endpoints.',
+    "Kickoff — Pricing & Timeline": "Adopt flat $99/seat/month pricing model.",
+    "Episode 12 Planning": "Pre-record the intro segment this week.",
+    "Pricing Review": "Lock 14-day trial, no credit card required.",
+    "API Design Review": "Use cursor-based pagination across endpoints.",
   };
 
   return (
@@ -208,55 +280,78 @@ const DashboardCard4 = ({ ctx, go }) => {
       <div className="h">
         <span className="t">Meetings</span>
         <div className="tabs-mini">
-          <button className={tab === 'Recent' ? 'active' : ''} onClick={() => setTab('Recent')}>Recent</button>
-          <button className={tab === 'Upcoming' ? 'active' : ''} onClick={() => setTab('Upcoming')}>Upcoming</button>
+          <button className={tab === "Recent" ? "active" : ""} onClick={() => setTab("Recent")}>
+            Recent
+          </button>
+          <button className={tab === "Upcoming" ? "active" : ""} onClick={() => setTab("Upcoming")}>
+            Upcoming
+          </button>
         </div>
       </div>
       <div className="body">
-        {tab === 'Recent' && RECENT.slice(0, 3).map((m, i) => {
-          const proj = PROJECTS.find(p => p.title === m.project);
-          return (
-            <button key={i} className="rmeet" onClick={() => proj ? ctx.goToProject(proj.id, 'meeting') : go('meeting')}>
+        {tab === "Recent" &&
+          RECENT.slice(0, 3).map((m, i) => {
+            const proj = PROJECTS.find((p) => p.title === m.project);
+            return (
+              <button
+                key={i}
+                className="rmeet"
+                onClick={() => (proj ? ctx.goToProject(proj.id, "meeting") : go("meeting"))}
+              >
+                <span className="dot" />
+                <div className="body">
+                  <div className="top">
+                    <span className="t">{m.title}</span>
+                    <span className="meta">
+                      {m.short} · {m.dur}
+                    </span>
+                  </div>
+                  <div className="sub">
+                    <span className="badge badge-outline">{m.project}</span>
+                  </div>
+                  <div className="preview">
+                    {topDecisionByMeeting[m.title] || "Generated summary available."}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        {tab === "Upcoming" &&
+          UPCOMING.map((u, i) => (
+            <button key={i} className="rmeet upcoming">
               <span className="dot" />
               <div className="body">
                 <div className="top">
-                  <span className="t">{m.title}</span>
-                  <span className="meta">{m.short} · {m.dur}</span>
+                  <span className="t">{u.title}</span>
+                  <span className="meta">{u.when}</span>
                 </div>
                 <div className="sub">
-                  <span className="badge badge-outline">{m.project}</span>
+                  <span className="badge badge-outline">{u.project}</span>
                 </div>
-                <div className="preview">{topDecisionByMeeting[m.title] || 'Generated summary available.'}</div>
+                <div className="preview" style={{ color: "hsl(var(--muted-foreground))" }}>
+                  {u.reason}
+                </div>
               </div>
             </button>
-          );
-        })}
-        {tab === 'Upcoming' && UPCOMING.map((u, i) => (
-          <button key={i} className="rmeet upcoming">
-            <span className="dot" />
-            <div className="body">
-              <div className="top">
-                <span className="t">{u.title}</span>
-                <span className="meta">{u.when}</span>
-              </div>
-              <div className="sub">
-                <span className="badge badge-outline">{u.project}</span>
-              </div>
-              <div className="preview" style={{ color: 'hsl(var(--muted-foreground))' }}>{u.reason}</div>
-            </div>
-          </button>
-        ))}
-        {tab === 'Upcoming' && UPCOMING.length === 0 && (
+          ))}
+        {tab === "Upcoming" && UPCOMING.length === 0 && (
           <div className="upcoming-empty">
-            Nothing scheduled. <a href="#" style={{ color: 'hsl(var(--foreground))', fontWeight: 600 }}>Plan a sync</a>
+            Nothing scheduled.{" "}
+            <a href="#" style={{ color: "hsl(var(--foreground))", fontWeight: 600 }}>
+              Plan a sync
+            </a>
           </div>
         )}
       </div>
       <div className="ftr">
-        <span style={{ font: '450 11.5px/1 Inter', color: 'hsl(var(--muted-foreground))' }}>
-          {tab === 'Recent' ? `${RECENT.length} meetings this week` : `${UPCOMING.length} suggested`}
+        <span style={{ font: "450 11.5px/1 Inter", color: "hsl(var(--muted-foreground))" }}>
+          {tab === "Recent"
+            ? `${RECENT.length} meetings this week`
+            : `${UPCOMING.length} suggested`}
         </span>
-        <button className="ftr-link" onClick={() => go('meetings')}>All meetings <Icons.ArrowRight size={11}/></button>
+        <button className="ftr-link" onClick={() => go("meetings")}>
+          All meetings <Icons.ArrowRight size={11} />
+        </button>
       </div>
     </div>
   );
@@ -265,7 +360,13 @@ const DashboardCard4 = ({ ctx, go }) => {
 const DashboardScreen = ({ go, setTab, ctx }) => (
   <div className="screen" data-screen-label="02 Dashboard">
     <Topbar
-      left={<><BackButton onClick={() => go('home')}/><Brand /><ProjectCrumb ctx={ctx} /></>}
+      left={
+        <>
+          <BackButton onClick={() => go("home")} />
+          <Brand />
+          <ProjectCrumb ctx={ctx} />
+        </>
+      }
       center={<NavPill active="Dashboard" onChange={setTab} />}
       right={<TopRight ctx={ctx} />}
     />
@@ -292,23 +393,32 @@ const DashboardScreen = ({ go, setTab, ctx }) => (
 
 /* ===== Screen 3 — Summit (voice agent) ===== */
 const SummitScreen = ({ go, setTab, ctx }) => {
-  const [state, setState] = useState('idle');
+  const [state, setState] = useState("idle");
   const orbConfig = React.useRef({ active: false, volume: 0 });
 
   // Auto-cycle the orb state to demonstrate the voice agent feel.
   React.useEffect(() => {
     let cancelled = false;
-    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const run = async () => {
       while (!cancelled) {
-        setState('listening'); await sleep(2400); if (cancelled) return;
-        setState('thinking');  await sleep(900);  if (cancelled) return;
-        setState('speaking');  await sleep(5200); if (cancelled) return;
-        setState('idle');      await sleep(1600);
+        setState("listening");
+        await sleep(2400);
+        if (cancelled) return;
+        setState("thinking");
+        await sleep(900);
+        if (cancelled) return;
+        setState("speaking");
+        await sleep(5200);
+        if (cancelled) return;
+        setState("idle");
+        await sleep(1600);
       }
     };
     run();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Drive the orb volume from state with a synthetic envelope.
@@ -316,17 +426,21 @@ const SummitScreen = ({ go, setTab, ctx }) => {
     let raf = 0;
     const tick = () => {
       const t = performance.now();
-      if (state === 'speaking') {
+      if (state === "speaking") {
         orbConfig.current.active = true;
-        orbConfig.current.volume = Math.max(0,
-          0.55 + Math.sin(t / 220) * 0.32 + Math.sin(t / 80) * 0.12 + (Math.random() - 0.5) * 0.08);
-      } else if (state === 'listening') {
+        orbConfig.current.volume = Math.max(
+          0,
+          0.55 + Math.sin(t / 220) * 0.32 + Math.sin(t / 80) * 0.12 + (Math.random() - 0.5) * 0.08,
+        );
+      } else if (state === "listening") {
         orbConfig.current.active = true;
-        orbConfig.current.volume = Math.max(0,
-          0.18 + Math.sin(t / 800) * 0.05 + (Math.random() - 0.5) * 0.04);
-      } else if (state === 'thinking') {
+        orbConfig.current.volume = Math.max(
+          0,
+          0.18 + Math.sin(t / 800) * 0.05 + (Math.random() - 0.5) * 0.04,
+        );
+      } else if (state === "thinking") {
         orbConfig.current.active = true;
-        orbConfig.current.volume = Math.max(0, 0.10 + Math.sin(t / 400) * 0.05);
+        orbConfig.current.volume = Math.max(0, 0.1 + Math.sin(t / 400) * 0.05);
       } else {
         orbConfig.current.active = false;
         orbConfig.current.volume = 0;
@@ -340,7 +454,13 @@ const SummitScreen = ({ go, setTab, ctx }) => {
   return (
     <div className="screen" data-screen-label="03 Summit">
       <Topbar
-        left={<><BackButton onClick={() => go('home')}/><Brand /><ProjectCrumb ctx={ctx} /></>}
+        left={
+          <>
+            <BackButton onClick={() => go("home")} />
+            <Brand />
+            <ProjectCrumb ctx={ctx} />
+          </>
+        }
         center={<NavPill active="Summit" onChange={setTab} />}
         right={<TopRight ctx={ctx} />}
       />
@@ -361,7 +481,13 @@ const SummitScreen = ({ go, setTab, ctx }) => {
 const MeetingsScreen = ({ go, setTab, ctx }) => (
   <div className="screen" data-screen-label="04 Meetings">
     <Topbar
-      left={<><BackButton onClick={() => go('home')}/><Brand /><ProjectCrumb ctx={ctx} /></>}
+      left={
+        <>
+          <BackButton onClick={() => go("home")} />
+          <Brand />
+          <ProjectCrumb ctx={ctx} />
+        </>
+      }
       center={<NavPill active="Meetings" onChange={setTab} />}
       right={<TopRight ctx={ctx} />}
     />
@@ -374,7 +500,7 @@ const MeetingsScreen = ({ go, setTab, ctx }) => (
             <p>Every captured session, transcribed and synthesized.</p>
           </div>
           <button className="btn btn-default btn-md" onClick={ctx.startRecording}>
-            <Icons.Plus size={13}/> Start meeting
+            <Icons.Plus size={13} /> Start meeting
           </button>
         </div>
 
@@ -386,14 +512,17 @@ const MeetingsScreen = ({ go, setTab, ctx }) => (
             <span>Duration</span>
             <span>Date</span>
           </div>
-          {MEETINGS.map(m => (
-            <button key={m.id} className="meet-row" onClick={() => go('meeting')}>
+          {MEETINGS.map((m) => (
+            <button key={m.id} className="meet-row" onClick={() => go("meeting")}>
               <span className="num-c">{m.n}</span>
               <span className="title-col">
                 {m.title}
                 <span className="s">Acme Corp · 4 speakers</span>
               </span>
-              <span className="type"><span className="ind"/>{m.type}</span>
+              <span className="type">
+                <span className="ind" />
+                {m.type}
+              </span>
               <span className="dur">{m.dur}</span>
               <span className="date">{m.date}</span>
             </button>
@@ -408,17 +537,28 @@ const MeetingsScreen = ({ go, setTab, ctx }) => (
 const AddSourceModal = ({ open, onClose }) => {
   React.useEffect(() => {
     if (!open) return;
-    const h = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
+    const h = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
   }, [open, onClose]);
   if (!open) return null;
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="add-source-modal" onClick={e => e.stopPropagation()}>
+      <div className="add-source-modal" onClick={(e) => e.stopPropagation()}>
         <button className="close" onClick={onClose} aria-label="Close">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M18 6 6 18M6 6l12 12"/>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M18 6 6 18M6 6l12 12" />
           </svg>
         </button>
         <div className="body">
@@ -430,44 +570,106 @@ const AddSourceModal = ({ open, onClose }) => {
             <div className="top">Search the web for new sources</div>
             <div className="row">
               <button className="web-pill">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-                Web <Icons.Chevron size={11}/>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+                </svg>
+                Web <Icons.Chevron size={11} />
               </button>
               <button className="web-pill">
-                <Icons.Sparkle size={12}/> Fast Research <Icons.Chevron size={11}/>
+                <Icons.Sparkle size={12} /> Fast Research <Icons.Chevron size={11} />
               </button>
-              <span className="spacer"/>
-              <button className="go"><Icons.Search size={14}/></button>
+              <span className="spacer" />
+              <button className="go">
+                <Icons.Search size={14} />
+              </button>
             </div>
           </div>
 
           <div className="drop-zone">
             <div className="heading">
               <div className="t">or drop your files</div>
-              <div className="s">pdf, images, docs, audio, <u>and more</u></div>
+              <div className="s">
+                pdf, images, docs, audio, <u>and more</u>
+              </div>
             </div>
             <div className="options">
               <button className="drop-opt">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <path d="m17 8-5-5-5 5M12 3v12" />
+                </svg>
                 Upload files
               </button>
               <button className="drop-opt">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                </svg>
                 Websites
               </button>
               <button className="drop-opt">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M12 2 4 16h6L18 2zM10 16l-4 6h12l-2-3M14 16l4 6"/></svg>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 2 4 16h6L18 2zM10 16l-4 6h12l-2-3M14 16l4 6" />
+                </svg>
                 Drive
               </button>
               <button className="drop-opt">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x="8" y="2" width="8" height="4" rx="1" />
+                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                </svg>
                 Copied text
               </button>
             </div>
           </div>
         </div>
         <div className="modal-progress">
-          <div className="bar"><div className="fill"/></div>
+          <div className="bar">
+            <div className="fill" />
+          </div>
           <span className="count">1 / 300</span>
         </div>
       </div>
@@ -480,36 +682,57 @@ const MeetingDetail = ({ go, ctx }) => {
   const [shareOpen, setShareOpen] = useState(false);
   const [docOpen, setDocOpen] = useState(null);
   const [recPanelOpen, setRecPanelOpen] = useState(false);
-  const [recState, setRecState] = useState('recording'); // 'recording' | 'stopping'
-  const [chatInput, setChatInput] = useState('');
-  const [selected, setSelected] = useState(() => Object.fromEntries(SOURCES.map(s => [s.id, true])));
+  const [recState, setRecState] = useState("recording"); // 'recording' | 'stopping'
+  const [chatInput, setChatInput] = useState("");
+  const [selected, setSelected] = useState(() =>
+    Object.fromEntries(SOURCES.map((s) => [s.id, true])),
+  );
   const selCount = Object.values(selected).filter(Boolean).length;
-  const toggleSel = (id) => setSelected(s => ({ ...s, [id]: !s[id] }));
+  const toggleSel = (id) => setSelected((s) => ({ ...s, [id]: !s[id] }));
   const allOn = selCount === SOURCES.length;
-  const setAll = (v) => setSelected(Object.fromEntries(SOURCES.map(s => [s.id, v])));
+  const setAll = (v) => setSelected(Object.fromEntries(SOURCES.map((s) => [s.id, v])));
 
   const sourceColors = {
-    transcript: 'priya',
-    pdf:        'sara',
-    doc:        'priya',
-    data:       'dex',
-    md:         'adel',
-    link:       'dex',
+    transcript: "priya",
+    pdf: "sara",
+    doc: "priya",
+    data: "dex",
+    md: "adel",
+    link: "dex",
   };
 
   const STUDIO_TILES = [
-    { ico: <Icons.Doc size={18}/>,    label: 'Meeting Summary',  sub: 'Recap & outcomes' },
-    { ico: <Icons.Table size={18}/>,  label: 'Action Items',     sub: 'Tasks · owners · due' },
-    { ico: <Icons.Check size={18}/>,  label: 'Decision Log',     sub: 'Decisions & reasons' },
-    { ico: <Icons.Send size={18}/>,   label: 'Follow-up Email',  sub: 'Ready-to-send recap' },
-    { ico: <Icons.Cards size={18}/>,  label: 'Requirements Doc', sub: 'Functional · non-functional' },
-    { ico: <Icons.Star size={18}/>,   label: 'Briefing Doc',     sub: 'One-pager for missed' },
+    { ico: <Icons.Doc size={18} />, label: "Meeting Summary", sub: "Recap & outcomes" },
+    { ico: <Icons.Table size={18} />, label: "Action Items", sub: "Tasks · owners · due" },
+    { ico: <Icons.Check size={18} />, label: "Decision Log", sub: "Decisions & reasons" },
+    { ico: <Icons.Send size={18} />, label: "Follow-up Email", sub: "Ready-to-send recap" },
+    {
+      ico: <Icons.Cards size={18} />,
+      label: "Requirements Doc",
+      sub: "Functional · non-functional",
+    },
+    { ico: <Icons.Star size={18} />, label: "Briefing Doc", sub: "One-pager for missed" },
   ];
 
   const STUDIO_ITEMS = [
-    { ico: <Icons.Doc size={14}/>,    name: 'Kickoff — Meeting Summary',  sub: 'Generated · 2m ago',    doc: 'Meeting Summary' },
-    { ico: <Icons.Send size={14}/>,   name: 'Follow-up email · v2',        sub: 'Draft · 14m ago',        doc: 'Follow-up Email' },
-    { ico: <Icons.Table size={14}/>,  name: 'Action items export',         sub: '4 tasks · yesterday',    doc: 'Action Items' },
+    {
+      ico: <Icons.Doc size={14} />,
+      name: "Kickoff — Meeting Summary",
+      sub: "Generated · 2m ago",
+      doc: "Meeting Summary",
+    },
+    {
+      ico: <Icons.Send size={14} />,
+      name: "Follow-up email · v2",
+      sub: "Draft · 14m ago",
+      doc: "Follow-up Email",
+    },
+    {
+      ico: <Icons.Table size={14} />,
+      name: "Action items export",
+      sub: "4 tasks · yesterday",
+      doc: "Action Items",
+    },
   ];
 
   return (
@@ -517,17 +740,25 @@ const MeetingDetail = ({ go, ctx }) => {
       <Topbar
         left={
           <>
-            <BackButton onClick={() => go('meetings')}/>
+            <BackButton onClick={() => go("meetings")} />
             <Brand />
-            <Crumb onClick={() => go('home')}>{ctx.project ? ctx.project.title : 'Workspace'}</Crumb>
+            <Crumb onClick={() => go("home")}>
+              {ctx.project ? ctx.project.title : "Workspace"}
+            </Crumb>
             <Crumb>Kickoff — Pricing &amp; Timeline</Crumb>
           </>
         }
         right={
           <>
             <ThemeToggle theme={ctx.theme} onChange={ctx.setTheme} />
-            <div style={{ width: 1, height: 18, background: 'hsl(var(--border))', margin: '0 4px' }} />
-            <button className="btn btn-ghost" style={{ padding: 0, borderRadius: '50%' }} onClick={ctx.openAvatar}>
+            <div
+              style={{ width: 1, height: 18, background: "hsl(var(--border))", margin: "0 4px" }}
+            />
+            <button
+              className="btn btn-ghost"
+              style={{ padding: 0, borderRadius: "50%" }}
+              onClick={ctx.openAvatar}
+            >
               <div className="avatar avatar-grad">JS</div>
             </button>
           </>
@@ -539,28 +770,32 @@ const MeetingDetail = ({ go, ctx }) => {
         <div className="nb-panel">
           <div className="nb-hd">
             <h3>Sources</h3>
-            <button className="btn btn-ghost btn-icon" aria-label="Collapse"><Icons.Sort size={14}/></button>
+            <button className="btn btn-ghost btn-icon" aria-label="Collapse">
+              <Icons.Sort size={14} />
+            </button>
           </div>
 
-          <div style={{ padding: '0 12px 12px' }}>
-            <button className="nb-add" onClick={() => setAddOpen(true)}><Icons.Plus size={13}/> Add source</button>
+          <div style={{ padding: "0 12px 12px" }}>
+            <button className="nb-add" onClick={() => setAddOpen(true)}>
+              <Icons.Plus size={13} /> Add source
+            </button>
           </div>
 
-          <div style={{ padding: '0 12px 8px' }}>
+          <div style={{ padding: "0 12px 8px" }}>
             <div className="nb-search">
               <div className="nb-search-input">
-                <Icons.Search size={13}/>
+                <Icons.Search size={13} />
                 <input placeholder="Search sources…" />
-                <Icons.Sparkle size={13}/>
+                <Icons.Sparkle size={13} />
               </div>
               <div className="nb-search-row">
                 <button className="nb-mode">
-                  <Icons.Doc size={11}/> All files
-                  <Icons.Chevron size={11}/>
+                  <Icons.Doc size={11} /> All files
+                  <Icons.Chevron size={11} />
                 </button>
                 <button className="nb-mode">
-                  <Icons.Filter size={11}/> Type
-                  <Icons.Chevron size={11}/>
+                  <Icons.Filter size={11} /> Type
+                  <Icons.Chevron size={11} />
                 </button>
               </div>
             </div>
@@ -570,7 +805,7 @@ const MeetingDetail = ({ go, ctx }) => {
             <div className="nb-select-all">
               <span>Select all</span>
               <span
-                className={`checkbox ${allOn ? 'checked' : ''}`}
+                className={`checkbox ${allOn ? "checked" : ""}`}
                 onClick={() => setAll(!allOn)}
               />
             </div>
@@ -578,13 +813,13 @@ const MeetingDetail = ({ go, ctx }) => {
             {SOURCES.map((s) => (
               <div key={s.id} className="nb-source" onClick={() => toggleSel(s.id)}>
                 <span className={`src-ico ${sourceColors[s.kind]}`}>
-                  <Icons.Pdf size={14}/>
+                  <Icons.Pdf size={14} />
                 </span>
                 <div className="src-meta">
                   <div className="src-name">{s.name}</div>
                   <div className="src-sub">{s.sub}</div>
                 </div>
-                <span className={`checkbox ${selected[s.id] ? 'checked' : ''}`} />
+                <span className={`checkbox ${selected[s.id] ? "checked" : ""}`} />
               </div>
             ))}
           </div>
@@ -601,18 +836,25 @@ const MeetingDetail = ({ go, ctx }) => {
             <div className="nb-doc-meta">{selCount} sources · May 10, 2026 · 4 speakers</div>
 
             <div className="nb-overview">
-              The Acme team aligned on a <strong>flat $99/seat/month pricing model</strong>, replacing the previous per-meeting structure. The beta launch was <strong>delayed to August 15</strong> to accommodate an onboarding redesign. Two risks were raised: an <strong>SSO vendor blocker</strong> threatening two enterprise deals, and <strong>EU data residency demand</strong> from three customers — now added to Q3 scope.
+              The Acme team aligned on a <strong>flat $99/seat/month pricing model</strong>,
+              replacing the previous per-meeting structure. The beta launch was{" "}
+              <strong>delayed to August 15</strong> to accommodate an onboarding redesign. Two risks
+              were raised: an <strong>SSO vendor blocker</strong> threatening two enterprise deals,
+              and <strong>EU data residency demand</strong> from three customers — now added to Q3
+              scope.
             </div>
 
             <div className="nb-suggestions">
               {[
-                'What was decided about pricing?',
-                'Who owns the SSO escalation?',
-                'Summarize the Q3 timeline change.',
-                'Draft a customer-facing one-pager.',
-              ].map(q => (
+                "What was decided about pricing?",
+                "Who owns the SSO escalation?",
+                "Summarize the Q3 timeline change.",
+                "Draft a customer-facing one-pager.",
+              ].map((q) => (
                 <button key={q} className="nb-suggest" onClick={() => setChatInput(q)}>
-                  <span className="qico"><Icons.Sparkle size={11}/></span>
+                  <span className="qico">
+                    <Icons.Sparkle size={11} />
+                  </span>
                   {q}
                 </button>
               ))}
@@ -627,11 +869,11 @@ const MeetingDetail = ({ go, ctx }) => {
                   className="md-input-bare"
                   placeholder="Ask anything"
                   value={chatInput}
-                  onChange={e => setChatInput(e.target.value)}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' && chatInput.trim()) {
+                  onChange={(e) => setChatInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && chatInput.trim()) {
                       ctx.toast(`Asked Summit: “${chatInput}”`);
-                      setChatInput('');
+                      setChatInput("");
                     }
                   }}
                   style={{ paddingLeft: 12 }}
@@ -643,7 +885,7 @@ const MeetingDetail = ({ go, ctx }) => {
                         className="toggle send-toggle"
                         onClick={() => {
                           ctx.toast(`Asked Summit: “${chatInput}”`);
-                          setChatInput('');
+                          setChatInput("");
                         }}
                         aria-label="Send"
                       >
@@ -651,28 +893,34 @@ const MeetingDetail = ({ go, ctx }) => {
                       </button>
                     ) : (
                       <button
-                        className={`toggle ${recState === 'stopping' ? 'stopping' : ''}`}
+                        className={`toggle ${recState === "stopping" ? "stopping" : ""}`}
                         onClick={() => {
-                          if (recState === 'recording') {
-                            setRecState('stopping');
+                          if (recState === "recording") {
+                            setRecState("stopping");
                           } else {
-                            ctx.toast('Recording stopped — processing transcript…');
-                            setRecState('recording');
+                            ctx.toast("Recording stopped — processing transcript…");
+                            setRecState("recording");
                           }
                         }}
-                        aria-label={recState === 'recording' ? 'Stop' : 'Confirm stop'}
+                        aria-label={recState === "recording" ? "Stop" : "Confirm stop"}
                       >
-                        {recState === 'recording' ? (
+                        {recState === "recording" ? (
                           <div className="wave">
-                            <span className="b" /><span className="b" /><span className="b" />
+                            <span className="b" />
+                            <span className="b" />
+                            <span className="b" />
                           </div>
                         ) : (
                           <span className="sq" />
                         )}
                       </button>
                     )}
-                    <button className="chev" aria-label={recPanelOpen ? 'Collapse' : 'Expand'} onClick={() => setRecPanelOpen(o => !o)}>
-                      <Icons.Chevron size={11} dir={recPanelOpen ? 'down' : 'up'}/>
+                    <button
+                      className="chev"
+                      aria-label={recPanelOpen ? "Collapse" : "Expand"}
+                      onClick={() => setRecPanelOpen((o) => !o)}
+                    >
+                      <Icons.Chevron size={11} dir={recPanelOpen ? "down" : "up"} />
                     </button>
                   </div>
                 </div>
@@ -685,7 +933,9 @@ const MeetingDetail = ({ go, ctx }) => {
         <div className="nb-panel">
           <div className="nb-hd">
             <h3>Studio</h3>
-            <button className="btn btn-ghost btn-icon"><Icons.Grid size={14}/></button>
+            <button className="btn btn-ghost btn-icon">
+              <Icons.Grid size={14} />
+            </button>
           </div>
 
           <div className="nb-body">
@@ -694,7 +944,7 @@ const MeetingDetail = ({ go, ctx }) => {
                 <button key={i} className="studio-tile">
                   <div className="row">
                     {t.ico}
-                    <Icons.Chevron size={12} dir="right"/>
+                    <Icons.Chevron size={12} dir="right" />
                   </div>
                   <div>
                     <div className="label">{t.label}</div>
@@ -713,16 +963,18 @@ const MeetingDetail = ({ go, ctx }) => {
                   <div className="name">{it.name}</div>
                   <div className="sub">{it.sub}</div>
                 </div>
-                <span className="more"><Icons.More size={14}/></span>
+                <span className="more">
+                  <Icons.More size={14} />
+                </span>
               </button>
             ))}
           </div>
         </div>
       </div>
 
-      <AddSourceModal   open={addOpen}      onClose={() => setAddOpen(false)} />
-      <ShareModal       open={shareOpen}    onClose={() => setShareOpen(false)} />
-      <DocViewerModal   open={!!docOpen}    name={docOpen} onClose={() => setDocOpen(null)} />
+      <AddSourceModal open={addOpen} onClose={() => setAddOpen(false)} />
+      <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} />
+      <DocViewerModal open={!!docOpen} name={docOpen} onClose={() => setDocOpen(null)} />
     </div>
   );
 };

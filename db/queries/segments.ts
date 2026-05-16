@@ -1,7 +1,7 @@
-import { eq, sql } from 'drizzle-orm';
-import { db } from '../client';
-import { transcriptSegments } from '../schema/segments';
-import { meetings } from '../schema/meetings';
+import { eq, sql } from "drizzle-orm";
+import { db } from "../client";
+import { transcriptSegments } from "../schema/segments";
+import { meetings } from "../schema/meetings";
 
 export async function bulkInsertSegments(
   segments: Array<{
@@ -28,10 +28,7 @@ export async function getSegmentsByMeeting(meetingId: string) {
 }
 
 export async function updateSegmentEmbedding(id: string, embedding: string) {
-  await db
-    .update(transcriptSegments)
-    .set({ embedding })
-    .where(eq(transcriptSegments.id, id));
+  await db.update(transcriptSegments).set({ embedding }).where(eq(transcriptSegments.id, id));
 }
 
 export async function searchSegmentsFTS(projectId: string, query: string, limit = 50) {

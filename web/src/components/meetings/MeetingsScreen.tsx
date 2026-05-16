@@ -15,7 +15,14 @@ interface Props {
   onMeeting: (id: string) => void;
 }
 
-export function MeetingsScreen({ theme, onToggleTheme, onSearch, onNavigate, onTab, onMeeting }: Props) {
+export function MeetingsScreen({
+  theme,
+  onToggleTheme,
+  onSearch,
+  onNavigate,
+  onTab,
+  onMeeting,
+}: Props) {
   const { data: meetings, status } = useApi(() => listMeetings(), []);
 
   return (
@@ -23,7 +30,9 @@ export function MeetingsScreen({ theme, onToggleTheme, onSearch, onNavigate, onT
       <Topbar
         left={
           <>
-            <button className="btn-icon" onClick={() => onNavigate("home")}><ArrowBack size={15} /></button>
+            <button className="btn-icon" onClick={() => onNavigate("home")}>
+              <ArrowBack size={15} />
+            </button>
             <Brand onClick={() => onNavigate("home")} />
             <Crumb>Meetings</Crumb>
           </>
@@ -43,7 +52,9 @@ export function MeetingsScreen({ theme, onToggleTheme, onSearch, onNavigate, onT
                 <div className="meeting-left">
                   <div className="meeting-title">{m.title ?? "Untitled"}</div>
                   <div className="meeting-sub">
-                    {m.type === "online" ? "Online" : "In-person"} · {m.duration_sec ? `${Math.ceil(m.duration_sec / 60)} min` : "—"} · {m.recorded_at?.slice(0, 10) ?? ""}
+                    {m.type === "online" ? "Online" : "In-person"} ·{" "}
+                    {m.duration_sec ? `${Math.ceil(m.duration_sec / 60)} min` : "—"} ·{" "}
+                    {m.recorded_at?.slice(0, 10) ?? ""}
                   </div>
                 </div>
                 <span className="status-pill">{m.status}</span>

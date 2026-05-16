@@ -1,13 +1,13 @@
-import { getMeeting } from '@/db/queries/meetings';
-import { getSegmentsByMeeting } from '@/db/queries/segments';
-import { listDecisionsByMeeting } from '@/db/queries/decisions';
-import { listActionItemsByMeeting } from '@/db/queries/action-items';
-import { listHighlightsByMeeting } from '@/db/queries/highlights';
-import { listFilesByProject } from '@/db/queries/files';
-import { MeetingDetailView } from '@/components/meetings/meeting-detail-view';
-import Link from 'next/link';
+import { getMeeting } from "@/db/queries/meetings";
+import { getSegmentsByMeeting } from "@/db/queries/segments";
+import { listDecisionsByMeeting } from "@/db/queries/decisions";
+import { listActionItemsByMeeting } from "@/db/queries/action-items";
+import { listHighlightsByMeeting } from "@/db/queries/highlights";
+import { listFilesByProject } from "@/db/queries/files";
+import { MeetingDetailView } from "@/components/meetings/meeting-detail-view";
+import Link from "next/link";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
 export default async function MeetingDetailPage({
   params,
@@ -19,9 +19,17 @@ export default async function MeetingDetailPage({
 
   if (!meeting) {
     return (
-      <div style={{ textAlign: 'center', padding: '100px 0' }}>
-        <p style={{ font: '500 24px/1 Inter', color: 'var(--t40)' }}>Meeting not found</p>
-        <Link href="/meetings" style={{ font: '400 16px/1 Inter', textDecoration: 'underline', marginTop: 16, display: 'inline-block' }}>
+      <div style={{ textAlign: "center", padding: "100px 0" }}>
+        <p style={{ font: "500 24px/1 Inter", color: "var(--t40)" }}>Meeting not found</p>
+        <Link
+          href="/meetings"
+          style={{
+            font: "400 16px/1 Inter",
+            textDecoration: "underline",
+            marginTop: 16,
+            display: "inline-block",
+          }}
+        >
           Back to All Meetings
         </Link>
       </div>
@@ -36,7 +44,7 @@ export default async function MeetingDetailPage({
 
   return (
     <MeetingDetailView
-      title={meeting.title ?? 'Meeting 01'}
+      title={meeting.title ?? "Meeting 01"}
       segments={segments.map((s) => ({
         spk: s.speaker,
         ts: fmtMs(s.startMs),
@@ -44,17 +52,17 @@ export default async function MeetingDetailPage({
       }))}
       highlights={highlights.map((h) => ({
         t: h.label,
-        d: h.rationale ?? '',
+        d: h.rationale ?? "",
         ts: `${fmtMs(h.startMs)}–${fmtMs(h.endMs)}`,
       }))}
       decisions={decisions.map((d) => ({
         t: d.statement,
-        d: d.rationale ?? '',
+        d: d.rationale ?? "",
       }))}
       actions={actionItems.map((a) => ({
         t: a.title,
-        who: a.ownerSpeaker ?? '',
-        due: a.dueDate ?? '',
+        who: a.ownerSpeaker ?? "",
+        due: a.dueDate ?? "",
         prio: a.priority,
       }))}
       docs={files.map((f) => ({
@@ -70,5 +78,5 @@ function fmtMs(ms: number): string {
   const sec = Math.floor(ms / 1000);
   const m = Math.floor(sec / 60);
   const s = sec % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }

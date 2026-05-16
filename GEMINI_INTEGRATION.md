@@ -20,9 +20,9 @@ The SDK is **server-only**. Never bundle it into a client component or route han
 
 ```ts
 // packages/ai/src/client.ts
-import 'server-only';
-import { GoogleGenAI } from '@google/genai';
-import { env } from '@insightloop/web/lib/env';
+import "server-only";
+import { GoogleGenAI } from "@google/genai";
+import { env } from "@insightloop/web/lib/env";
 
 export const ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
 ```
@@ -30,16 +30,14 @@ export const ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
 The environment variable is validated in `apps/web/lib/env.ts`:
 
 ```ts
-import { z } from 'zod';
+import { z } from "zod";
 
 const EnvSchema = z.object({
   GEMINI_API_KEY: z.string().min(20),
-  GEMINI_DEFAULT_MODEL: z.enum([
-    'gemini-2.5-pro',
-    'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
-  ]).default('gemini-2.5-flash'),
-  NODE_ENV: z.enum(['development', 'test', 'production']),
+  GEMINI_DEFAULT_MODEL: z
+    .enum(["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite"])
+    .default("gemini-2.5-flash"),
+  NODE_ENV: z.enum(["development", "test", "production"]),
 });
 
 export const env = EnvSchema.parse(process.env);
@@ -49,20 +47,20 @@ The full client skeleton — used by every feature in this doc — lives in `pac
 
 ```ts
 // packages/ai/src/client.ts
-import 'server-only';
-import { GoogleGenAI, type GenerateContentResponse } from '@google/genai';
-import { env } from '@insightloop/web/lib/env';
-import { recordAiCall } from './telemetry';
-import { sleep, isRetryable, jitter } from './util';
+import "server-only";
+import { GoogleGenAI, type GenerateContentResponse } from "@google/genai";
+import { env } from "@insightloop/web/lib/env";
+import { recordAiCall } from "./telemetry";
+import { sleep, isRetryable, jitter } from "./util";
 
 export const ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
 
 interface CallOptions {
-  feature: string;            // e.g. 'extractActionItems'
+  feature: string; // e.g. 'extractActionItems'
   meetingId?: string;
-  timeoutMs?: number;         // default 30_000, 120_000 for Pro long-context
-  maxRetries?: number;        // default 5
-  fallbackModel?: string;     // e.g. fallback Pro -> Flash on 503
+  timeoutMs?: number; // default 30_000, 120_000 for Pro long-context
+  maxRetries?: number; // default 5
+  fallbackModel?: string; // e.g. fallback Pro -> Flash on 503
 }
 
 export async function callGemini<T extends GenerateContentResponse>(
@@ -80,7 +78,7 @@ export async function callGemini<T extends GenerateContentResponse>(
       const result = await Promise.race([
         fn(),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('GEMINI_TIMEOUT')), timeout),
+          setTimeout(() => reject(new Error("GEMINI_TIMEOUT")), timeout),
         ),
       ]);
       await recordAiCall({
@@ -110,15 +108,15 @@ Every feature below assumes this client wrapper. Direct calls to `ai.models.gene
 
 The exact model IDs used in InsightLoop, their modalities, and where they are wired in.
 
-| Model ID | Modality | Context | Output cap | InsightLoop use | Tier |
-|---|---|---|---|---|---|
-| `gemini-2.5-pro` | text, image, audio, video, PDF | 1M | 65K | Canonical extraction pass, decisions, deep RAG synthesis, judge-grading | Premium |
-| `gemini-2.5-flash` | text, image, audio, video | 1M | 65K | Follow-up Q&A, RAG synthesis, default chat, summary refinement | Standard |
-| `gemini-2.5-flash-lite` | text, image, audio | 1M | 64K | Owner resolution, classification, simple extraction, dedupe | Cheap |
-| `gemini-embedding-001` | text | 2,048 tok input | 3072d (Matryoshka) | Chunk + query embeddings for pgvector | Embedding |
-| `gemini-2.5-flash-live` | audio + video stream | streaming | streaming | Live meeting assistant (v2) | Live |
-| `gemini-2.5-flash-image` | image gen + edit | text + up to 14 ref images | image | Meeting infographics, hero cards | Image |
-| `gemini-2.5-flash-tts` | text → audio | 8K tokens | PCM 24kHz | Audio digest "listen on commute" | TTS |
+| Model ID                 | Modality                       | Context                    | Output cap         | InsightLoop use                                                         | Tier      |
+| ------------------------ | ------------------------------ | -------------------------- | ------------------ | ----------------------------------------------------------------------- | --------- |
+| `gemini-2.5-pro`         | text, image, audio, video, PDF | 1M                         | 65K                | Canonical extraction pass, decisions, deep RAG synthesis, judge-grading | Premium   |
+| `gemini-2.5-flash`       | text, image, audio, video      | 1M                         | 65K                | Follow-up Q&A, RAG synthesis, default chat, summary refinement          | Standard  |
+| `gemini-2.5-flash-lite`  | text, image, audio             | 1M                         | 64K                | Owner resolution, classification, simple extraction, dedupe             | Cheap     |
+| `gemini-embedding-001`   | text                           | 2,048 tok input            | 3072d (Matryoshka) | Chunk + query embeddings for pgvector                                   | Embedding |
+| `gemini-2.5-flash-live`  | audio + video stream           | streaming                  | streaming          | Live meeting assistant (v2)                                             | Live      |
+| `gemini-2.5-flash-image` | image gen + edit               | text + up to 14 ref images | image              | Meeting infographics, hero cards                                        | Image     |
+| `gemini-2.5-flash-tts`   | text → audio                   | 8K tokens                  | PCM 24kHz          | Audio digest "listen on commute"                                        | TTS       |
 
 Model selection per feature lives in `packages/ai/src/models.ts`. Never hardcode a model ID inside a prompt module — always look it up via `MODELS_BY_TASK`. This makes the migration to `gemini-3.x` a single-file change.
 
@@ -129,6 +127,7 @@ Model selection per feature lives in `packages/ai/src/models.ts`. Never hardcode
 The Gemini Files API accepts up to **2 GB per file**, with a **20 GB per-project storage pool** and a **48-hour TTL** before automatic deletion. We treat the Files API as scratch space, never as canonical storage. The original meeting media always lives in Cloudflare R2 with our own lifecycle policies.
 
 The flow:
+
 1. Trigger.dev job pulls the canonical MP4 from R2.
 2. Streams it to the Files API.
 3. References the returned `file.uri` in `generateContent`.
@@ -136,13 +135,13 @@ The flow:
 
 ```ts
 // packages/ai/src/files.ts
-import 'server-only';
-import { ai } from './client';
-import { Readable } from 'node:stream';
+import "server-only";
+import { ai } from "./client";
+import { Readable } from "node:stream";
 
 export async function uploadMeetingMedia(opts: {
   r2Stream: Readable;
-  mimeType: 'video/mp4' | 'audio/mpeg' | 'audio/wav';
+  mimeType: "video/mp4" | "audio/mpeg" | "audio/wav";
   displayName: string;
 }) {
   const file = await ai.files.upload({
@@ -152,11 +151,11 @@ export async function uploadMeetingMedia(opts: {
 
   // Files transition through PROCESSING -> ACTIVE. Wait before generateContent.
   let current = file;
-  while (current.state === 'PROCESSING') {
-    await new Promise(r => setTimeout(r, 2000));
+  while (current.state === "PROCESSING") {
+    await new Promise((r) => setTimeout(r, 2000));
     current = await ai.files.get({ name: current.name! });
   }
-  if (current.state !== 'ACTIVE') {
+  if (current.state !== "ACTIVE") {
     throw new Error(`File upload failed: state=${current.state}`);
   }
   return current;
@@ -164,10 +163,10 @@ export async function uploadMeetingMedia(opts: {
 
 export async function analyzeUploadedVideo(fileUri: string, mimeType: string) {
   return ai.models.generateContent({
-    model: 'gemini-2.5-pro',
+    model: "gemini-2.5-pro",
     contents: [
       { fileData: { fileUri, mimeType } },
-      { text: 'Summarize the key decisions made in this meeting.' },
+      { text: "Summarize the key decisions made in this meeting." },
     ],
   });
 }
@@ -185,30 +184,31 @@ For InsightLoop, default-resolution video understanding is reserved for short de
 
 ```ts
 // packages/ai/src/video.ts
-import 'server-only';
-import { ai } from './client';
-import { callGemini } from './client';
+import "server-only";
+import { ai } from "./client";
+import { callGemini } from "./client";
 
-export async function extractVideoHighlights(fileUri: string, mode: 'default' | 'low') {
+export async function extractVideoHighlights(fileUri: string, mode: "default" | "low") {
   const res = await callGemini(
-    () => ai.models.generateContent({
-      model: 'gemini-2.5-pro',
-      contents: [
-        {
-          fileData: { fileUri, mimeType: 'video/mp4' },
-          videoMetadata: { fps: mode === 'low' ? 0.5 : 1 },
-        },
-        {
-          text: `Identify 5-8 highlight moments. For each return:
+    () =>
+      ai.models.generateContent({
+        model: "gemini-2.5-pro",
+        contents: [
+          {
+            fileData: { fileUri, mimeType: "video/mp4" },
+            videoMetadata: { fps: mode === "low" ? 0.5 : 1 },
+          },
+          {
+            text: `Identify 5-8 highlight moments. For each return:
 - timestamp in MM:SS format
 - 1-sentence headline
 - why it matters (1-2 sentences)
 Output JSON array.`,
-        },
-      ],
-      config: { responseMimeType: 'application/json' },
-    }),
-    { feature: 'video.highlights', timeoutMs: 120_000 },
+          },
+        ],
+        config: { responseMimeType: "application/json" },
+      }),
+    { feature: "video.highlights", timeoutMs: 120_000 },
   );
   return JSON.parse(res.text!);
 }
@@ -224,26 +224,27 @@ Gemini accepts up to **9.5 hours of audio per prompt**. Tokenization is roughly 
 
 ```ts
 // packages/ai/src/audio.ts
-import 'server-only';
-import { ai, callGemini } from './client';
+import "server-only";
+import { ai, callGemini } from "./client";
 
 export async function analyzeAudioTone(fileUri: string) {
   const res = await callGemini(
-    () => ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: [
-        { fileData: { fileUri, mimeType: 'audio/mpeg' } },
-        {
-          text: `Listen to this short clip. Identify:
+    () =>
+      ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [
+          { fileData: { fileUri, mimeType: "audio/mpeg" } },
+          {
+            text: `Listen to this short clip. Identify:
 - emotional tone (calm, frustrated, excited, dismissive, uncertain)
 - moments of hesitation (with approximate MM:SS)
 - any sarcasm or rhetorical questions
 Return JSON.`,
-        },
-      ],
-      config: { responseMimeType: 'application/json' },
-    }),
-    { feature: 'audio.tone' },
+          },
+        ],
+        config: { responseMimeType: "application/json" },
+      }),
+    { feature: "audio.tone" },
   );
   return JSON.parse(res.text!);
 }
@@ -263,24 +264,25 @@ Both `gemini-2.5-pro` and `gemini-2.5-flash` advertise a 1M-token context window
 
 ```ts
 // packages/ai/src/longContext.ts
-import 'server-only';
-import { ai, callGemini } from './client';
+import "server-only";
+import { ai, callGemini } from "./client";
 
 export async function summarizeLongTranscript(transcript: string, meetingId: string) {
   return callGemini(
-    () => ai.models.generateContent({
-      model: 'gemini-2.5-pro',
-      contents: [
-        { text: 'You are an executive briefing assistant.' },
-        { text: `Transcript of a 4-hour strategy meeting:\n\n${transcript}` },
-        { text: 'Produce a one-page exec summary with 5 decisions and 7 risks.' },
-      ],
-      config: {
-        thinkingConfig: { thinkingBudget: -1 },
-        maxOutputTokens: 8192,
-      },
-    }),
-    { feature: 'longContext.execSummary', meetingId, timeoutMs: 120_000 },
+    () =>
+      ai.models.generateContent({
+        model: "gemini-2.5-pro",
+        contents: [
+          { text: "You are an executive briefing assistant." },
+          { text: `Transcript of a 4-hour strategy meeting:\n\n${transcript}` },
+          { text: "Produce a one-page exec summary with 5 decisions and 7 risks." },
+        ],
+        config: {
+          thinkingConfig: { thinkingBudget: -1 },
+          maxOutputTokens: 8192,
+        },
+      }),
+    { feature: "longContext.execSummary", meetingId, timeoutMs: 120_000 },
   );
 }
 ```
@@ -300,8 +302,8 @@ Context caching is the single largest cost optimization in InsightLoop. There ar
 
 ```ts
 // packages/ai/src/cache.ts
-import 'server-only';
-import { ai } from './client';
+import "server-only";
+import { ai } from "./client";
 
 export async function createMeetingCache(opts: {
   fileUri: string;
@@ -310,16 +312,16 @@ export async function createMeetingCache(opts: {
   meetingId: string;
 }) {
   const cache = await ai.caches.create({
-    model: 'gemini-2.5-pro',
+    model: "gemini-2.5-pro",
     config: {
       displayName: `meeting:${opts.meetingId}`,
       systemInstruction:
-        'You are InsightLoop, an expert meeting analyst. Always cite timestamps when referring to spoken content.',
+        "You are InsightLoop, an expert meeting analyst. Always cite timestamps when referring to spoken content.",
       contents: [
         { fileData: { fileUri: opts.fileUri, mimeType: opts.mimeType } },
         { text: `Full transcript:\n\n${opts.transcript}` },
       ],
-      ttl: '28800s', // 8 hours
+      ttl: "28800s", // 8 hours
     },
   });
   return cache;
@@ -327,7 +329,7 @@ export async function createMeetingCache(opts: {
 
 export async function runWithCache(cacheName: string, userPrompt: string) {
   return ai.models.generateContent({
-    model: 'gemini-2.5-pro',
+    model: "gemini-2.5-pro",
     contents: [{ text: userPrompt }],
     config: { cachedContent: cacheName },
   });
@@ -344,13 +346,16 @@ Every extraction in InsightLoop returns typed JSON. We define the canonical type
 
 ```ts
 // packages/ai/src/schemas/actionItem.ts
-import { z } from 'zod';
+import { z } from "zod";
 
 export const ActionItemSchema = z.object({
   title: z.string().min(3).max(140),
   ownerSpeakerId: z.string().nullable(),
-  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
-  priority: z.enum(['low', 'medium', 'high', 'urgent']),
+  dueDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable(),
+  priority: z.enum(["low", "medium", "high", "urgent"]),
   confidence: z.number().min(0).max(1),
   evidence: z.object({
     quote: z.string(),
@@ -368,27 +373,28 @@ export type ActionItem = z.infer<typeof ActionItemSchema>;
 
 ```ts
 // packages/ai/src/extract/actionItems.ts
-import 'server-only';
-import { zodToJsonSchema } from 'zod-to-json-schema';
-import { ai, callGemini } from '../client';
-import { ActionItemListSchema } from '../schemas/actionItem';
-import { actionItemsPrompt } from '../prompts/actionItems';
+import "server-only";
+import { zodToJsonSchema } from "zod-to-json-schema";
+import { ai, callGemini } from "../client";
+import { ActionItemListSchema } from "../schemas/actionItem";
+import { actionItemsPrompt } from "../prompts/actionItems";
 
 export async function extractActionItems(cacheName: string, meetingId: string) {
-  const schema = zodToJsonSchema(ActionItemListSchema, { target: 'openApi3' });
+  const schema = zodToJsonSchema(ActionItemListSchema, { target: "openApi3" });
 
   const res = await callGemini(
-    () => ai.models.generateContent({
-      model: 'gemini-2.5-pro',
-      contents: [{ text: actionItemsPrompt() }],
-      config: {
-        cachedContent: cacheName,
-        responseMimeType: 'application/json',
-        responseSchema: schema,
-        thinkingConfig: { thinkingBudget: -1 },
-      },
-    }),
-    { feature: 'extract.actionItems', meetingId },
+    () =>
+      ai.models.generateContent({
+        model: "gemini-2.5-pro",
+        contents: [{ text: actionItemsPrompt() }],
+        config: {
+          cachedContent: cacheName,
+          responseMimeType: "application/json",
+          responseSchema: schema,
+          thinkingConfig: { thinkingBudget: -1 },
+        },
+      }),
+    { feature: "extract.actionItems", meetingId },
   );
 
   const parsed = ActionItemListSchema.parse(JSON.parse(res.text!));
@@ -418,34 +424,34 @@ Gemini supports **parallel function calls** (multiple tools in one turn) and **c
 
 ```ts
 // packages/ai/src/tools/declarations.ts
-import { Type } from '@google/genai';
+import { Type } from "@google/genai";
 
 export const toolDeclarations = [
   {
-    name: 'createJiraTicket',
-    description: 'Create a Jira ticket for an action item.',
+    name: "createJiraTicket",
+    description: "Create a Jira ticket for an action item.",
     parameters: {
       type: Type.OBJECT,
       properties: {
         title: { type: Type.STRING },
         description: { type: Type.STRING },
-        assignee: { type: Type.STRING, description: 'Jira username or email' },
-        priority: { type: Type.STRING, enum: ['Low', 'Medium', 'High', 'Critical'] },
+        assignee: { type: Type.STRING, description: "Jira username or email" },
+        priority: { type: Type.STRING, enum: ["Low", "Medium", "High", "Critical"] },
       },
-      required: ['title', 'description'],
+      required: ["title", "description"],
     },
   },
   {
-    name: 'searchPriorMeetings',
-    description: 'Search the user prior meetings by semantic query.',
+    name: "searchPriorMeetings",
+    description: "Search the user prior meetings by semantic query.",
     parameters: {
       type: Type.OBJECT,
       properties: {
         query: { type: Type.STRING },
-        fromDate: { type: Type.STRING, description: 'ISO date YYYY-MM-DD' },
-        toDate: { type: Type.STRING, description: 'ISO date YYYY-MM-DD' },
+        fromDate: { type: Type.STRING, description: "ISO date YYYY-MM-DD" },
+        toDate: { type: Type.STRING, description: "ISO date YYYY-MM-DD" },
       },
-      required: ['query'],
+      required: ["query"],
     },
   },
 ];
@@ -453,35 +459,36 @@ export const toolDeclarations = [
 
 ```ts
 // packages/ai/src/tools/loop.ts
-import 'server-only';
-import { ai, callGemini } from '../client';
-import { toolDeclarations } from './declarations';
-import { runTool } from './runtime';
+import "server-only";
+import { ai, callGemini } from "../client";
+import { toolDeclarations } from "./declarations";
+import { runTool } from "./runtime";
 
 export async function chat(userMessage: string, history: any[]) {
-  const contents = [...history, { role: 'user', parts: [{ text: userMessage }] }];
+  const contents = [...history, { role: "user", parts: [{ text: userMessage }] }];
 
   while (true) {
     const res = await callGemini(
-      () => ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents,
-        config: {
-          tools: [{ functionDeclarations: toolDeclarations }],
-          toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
-        },
-      }),
-      { feature: 'chat.tools' },
+      () =>
+        ai.models.generateContent({
+          model: "gemini-2.5-flash",
+          contents,
+          config: {
+            tools: [{ functionDeclarations: toolDeclarations }],
+            toolConfig: { functionCallingConfig: { mode: "AUTO" } },
+          },
+        }),
+      { feature: "chat.tools" },
     );
 
     const calls = res.functionCalls ?? [];
     if (calls.length === 0) return { reply: res.text, history: contents };
 
-    contents.push({ role: 'model', parts: res.candidates![0].content!.parts! });
+    contents.push({ role: "model", parts: res.candidates![0].content!.parts! });
     for (const call of calls) {
       const result = await runTool(call.name!, call.args!);
       contents.push({
-        role: 'tool',
+        role: "tool",
         parts: [{ functionResponse: { name: call.name!, response: result } }],
       });
     }
@@ -501,31 +508,36 @@ InsightLoop uses code execution for **progress timeline charts**. Given an actio
 
 ```ts
 // packages/ai/src/charts/progressTimeline.ts
-import 'server-only';
-import { ai, callGemini } from '../client';
+import "server-only";
+import { ai, callGemini } from "../client";
 
-export async function progressTimelineChart(history: {
-  date: string;
-  created: number;
-  completed: number;
-  overdue: number;
-}[]) {
+export async function progressTimelineChart(
+  history: {
+    date: string;
+    created: number;
+    completed: number;
+    overdue: number;
+  }[],
+) {
   const res = await callGemini(
-    () => ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: [
-        { text: 'Plot a stacked bar chart of action item flow.' },
-        { text: JSON.stringify(history) },
-        { text: 'Use matplotlib. X axis = date. Three stacks: created, completed, overdue. Title: "Action Items Over Time".' },
-      ],
-      config: { tools: [{ codeExecution: {} }] },
-    }),
-    { feature: 'charts.progress' },
+    () =>
+      ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [
+          { text: "Plot a stacked bar chart of action item flow." },
+          { text: JSON.stringify(history) },
+          {
+            text: 'Use matplotlib. X axis = date. Three stacks: created, completed, overdue. Title: "Action Items Over Time".',
+          },
+        ],
+        config: { tools: [{ codeExecution: {} }] },
+      }),
+    { feature: "charts.progress" },
   );
 
   // The image bytes arrive as inline_data parts on the final candidate.
   const parts = res.candidates![0].content!.parts!;
-  const image = parts.find(p => p.inlineData?.mimeType?.startsWith('image/'));
+  const image = parts.find((p) => p.inlineData?.mimeType?.startsWith("image/"));
   return image?.inlineData;
 }
 ```
@@ -542,17 +554,18 @@ InsightLoop enables Search grounding only when the assistant detects an **extern
 
 ```ts
 // packages/ai/src/grounding/search.ts
-import 'server-only';
-import { ai, callGemini } from '../client';
+import "server-only";
+import { ai, callGemini } from "../client";
 
 export async function groundedAnswer(question: string) {
   const res = await callGemini(
-    () => ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: [{ text: question }],
-      config: { tools: [{ googleSearch: {} }] },
-    }),
-    { feature: 'grounding.search' },
+    () =>
+      ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [{ text: question }],
+        config: { tools: [{ googleSearch: {} }] },
+      }),
+    { feature: "grounding.search" },
   );
 
   const meta = res.candidates![0].groundingMetadata;
@@ -587,22 +600,23 @@ Batch endpoint runs at **50% off**.
 
 ```ts
 // packages/ai/src/embed/chunks.ts
-import 'server-only';
-import { ai, callGemini } from '../client';
+import "server-only";
+import { ai, callGemini } from "../client";
 
 function l2(v: number[]) {
   const n = Math.sqrt(v.reduce((s, x) => s + x * x, 0));
-  return v.map(x => x / n);
+  return v.map((x) => x / n);
 }
 
 export async function embedDocumentChunks(chunks: { id: string; text: string }[]) {
   const res = await callGemini(
-    () => ai.models.embedContent({
-      model: 'gemini-embedding-001',
-      contents: chunks.map(c => ({ parts: [{ text: c.text }] })),
-      config: { taskType: 'RETRIEVAL_DOCUMENT', outputDimensionality: 1536 },
-    }),
-    { feature: 'embed.documents' },
+    () =>
+      ai.models.embedContent({
+        model: "gemini-embedding-001",
+        contents: chunks.map((c) => ({ parts: [{ text: c.text }] })),
+        config: { taskType: "RETRIEVAL_DOCUMENT", outputDimensionality: 1536 },
+      }),
+    { feature: "embed.documents" },
   );
 
   return chunks.map((c, i) => ({
@@ -613,9 +627,9 @@ export async function embedDocumentChunks(chunks: { id: string; text: string }[]
 
 export async function embedQuery(q: string) {
   const res = await ai.models.embedContent({
-    model: 'gemini-embedding-001',
+    model: "gemini-embedding-001",
     contents: [{ parts: [{ text: q }] }],
-    config: { taskType: 'RETRIEVAL_QUERY', outputDimensionality: 1536 },
+    config: { taskType: "RETRIEVAL_QUERY", outputDimensionality: 1536 },
   });
   return l2(res.embeddings![0].values!);
 }
@@ -630,18 +644,19 @@ Chunks are written to a `meeting_chunks` table with a `vector(1536)` pgvector co
 For non-latency-sensitive work, the Batch API charges **50% of synchronous pricing**. SLA is **24 hours**, with a **48-hour hard timeout**. Job states are `PENDING → RUNNING → SUCCEEDED | FAILED | CANCELLED | EXPIRED`.
 
 InsightLoop uses Batch for:
+
 - **Nightly embedding backfills** — re-embedding the previous day's chunks when we ship a new chunking strategy or task-type config.
 - **Eval runs** — replaying our golden set of 200 meetings against a new prompt or model.
 - **Re-extraction on prompt updates** — when a structured extraction prompt is bumped, the whole archive is reprocessed in batch.
 
 ```ts
 // packages/ai/src/batch/embedNightly.ts
-import 'server-only';
-import { ai } from '../client';
+import "server-only";
+import { ai } from "../client";
 
 export async function submitNightlyEmbeddingBatch(inputFileUri: string, webhookUrl: string) {
   const job = await ai.batches.create({
-    model: 'gemini-embedding-001',
+    model: "gemini-embedding-001",
     src: inputFileUri, // JSONL of {request: {contents: [...], config: {...}}}
     config: {
       displayName: `nightly-embeddings-${new Date().toISOString().slice(0, 10)}`,
@@ -668,27 +683,27 @@ Gemini 2.5 models support an extended-thinking budget. The `thinkingConfig` obje
 
 **InsightLoop policy** (`packages/ai/src/models.ts`):
 
-| Task | Thinking |
-|---|---|
-| Summary, decisions, risks | ON (`-1`) |
-| Judge grading | ON (`-1`) |
-| Deep RAG synthesis | ON (`-1`) |
-| Action item extraction | ON (`8192`) |
-| Transcription cleanup | OFF (`0`) on Flash |
-| Owner resolution | OFF (`0`) on Flash-Lite |
-| Classification | OFF (`0`) on Flash-Lite |
-| Embedding (n/a) | n/a |
+| Task                      | Thinking                |
+| ------------------------- | ----------------------- |
+| Summary, decisions, risks | ON (`-1`)               |
+| Judge grading             | ON (`-1`)               |
+| Deep RAG synthesis        | ON (`-1`)               |
+| Action item extraction    | ON (`8192`)             |
+| Transcription cleanup     | OFF (`0`) on Flash      |
+| Owner resolution          | OFF (`0`) on Flash-Lite |
+| Classification            | OFF (`0`) on Flash-Lite |
+| Embedding (n/a)           | n/a                     |
 
 ```ts
 // packages/ai/src/models.ts
 export const THINKING_BY_TASK = {
-  'extract.summary': { thinkingBudget: -1, includeThoughts: false },
-  'extract.decisions': { thinkingBudget: -1, includeThoughts: false },
-  'extract.actionItems': { thinkingBudget: 8192, includeThoughts: false },
-  'judge.grade': { thinkingBudget: -1, includeThoughts: true },
-  'transcript.cleanup': { thinkingBudget: 0 },
-  'owner.resolve': { thinkingBudget: 0 },
-  'classify.topic': { thinkingBudget: 0 },
+  "extract.summary": { thinkingBudget: -1, includeThoughts: false },
+  "extract.decisions": { thinkingBudget: -1, includeThoughts: false },
+  "extract.actionItems": { thinkingBudget: 8192, includeThoughts: false },
+  "judge.grade": { thinkingBudget: -1, includeThoughts: true },
+  "transcript.cleanup": { thinkingBudget: 0 },
+  "owner.resolve": { thinkingBudget: 0 },
+  "classify.topic": { thinkingBudget: 0 },
 } as const;
 ```
 
@@ -712,31 +727,35 @@ InsightLoop's enterprise default is `BLOCK_NONE` across all categories, with an 
 
 ```ts
 // packages/ai/src/safety.ts
-import 'server-only';
-import { ai, callGemini } from './client';
+import "server-only";
+import { ai, callGemini } from "./client";
 
 export async function safeGenerate(prompt: string, safety: any[]) {
   const res = await callGemini(
-    () => ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: [{ text: prompt }],
-      config: { safetySettings: safety },
-    }),
-    { feature: 'safe.gen' },
+    () =>
+      ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [{ text: prompt }],
+        config: { safetySettings: safety },
+      }),
+    { feature: "safe.gen" },
   );
 
   if (res.promptFeedback?.blockReason) {
-    throw new GeminiBlockedError('prompt', res.promptFeedback);
+    throw new GeminiBlockedError("prompt", res.promptFeedback);
   }
   const cand = res.candidates?.[0];
-  if (cand?.finishReason === 'SAFETY') {
-    throw new GeminiBlockedError('response', cand.safetyRatings);
+  if (cand?.finishReason === "SAFETY") {
+    throw new GeminiBlockedError("response", cand.safetyRatings);
   }
   return res.text;
 }
 
 export class GeminiBlockedError extends Error {
-  constructor(public stage: 'prompt' | 'response', public detail: unknown) {
+  constructor(
+    public stage: "prompt" | "response",
+    public detail: unknown,
+  ) {
     super(`Gemini blocked at ${stage}`);
   }
 }
@@ -754,43 +773,62 @@ InsightLoop uses TTS for the **audio digest** feature — a 3–4 minute spoken 
 
 ```ts
 // packages/ai/src/tts/digest.ts
-import 'server-only';
-import { ai, callGemini } from '../client';
-import { spawn } from 'node:child_process';
+import "server-only";
+import { ai, callGemini } from "../client";
+import { spawn } from "node:child_process";
 
 export async function generateAudioDigest(script: string) {
   const res = await callGemini(
-    () => ai.models.generateContent({
-      model: 'gemini-2.5-flash-tts',
-      contents: [{ text: script }],
-      config: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          multiSpeakerVoiceConfig: {
-            speakerVoiceConfigs: [
-              { speaker: 'Host',     voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
-              { speaker: 'Reporter', voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } } },
-            ],
+    () =>
+      ai.models.generateContent({
+        model: "gemini-2.5-flash-tts",
+        contents: [{ text: script }],
+        config: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            multiSpeakerVoiceConfig: {
+              speakerVoiceConfigs: [
+                { speaker: "Host", voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } },
+                {
+                  speaker: "Reporter",
+                  voiceConfig: { prebuiltVoiceConfig: { voiceName: "Puck" } },
+                },
+              ],
+            },
           },
         },
-      },
-    }),
-    { feature: 'tts.digest' },
+      }),
+    { feature: "tts.digest" },
   );
 
-  const pcm = Buffer.from(res.candidates![0].content!.parts![0].inlineData!.data!, 'base64');
+  const pcm = Buffer.from(res.candidates![0].content!.parts![0].inlineData!.data!, "base64");
   return pcmToMp3(pcm);
 }
 
 function pcmToMp3(pcm: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const ff = spawn('ffmpeg', [
-      '-f', 's16le', '-ar', '24000', '-ac', '1', '-i', 'pipe:0',
-      '-codec:a', 'libmp3lame', '-b:a', '96k', '-f', 'mp3', 'pipe:1',
+    const ff = spawn("ffmpeg", [
+      "-f",
+      "s16le",
+      "-ar",
+      "24000",
+      "-ac",
+      "1",
+      "-i",
+      "pipe:0",
+      "-codec:a",
+      "libmp3lame",
+      "-b:a",
+      "96k",
+      "-f",
+      "mp3",
+      "pipe:1",
     ]);
     const chunks: Buffer[] = [];
-    ff.stdout.on('data', c => chunks.push(c));
-    ff.on('close', code => code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error(`ffmpeg ${code}`)));
+    ff.stdout.on("data", (c) => chunks.push(c));
+    ff.on("close", (code) =>
+      code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error(`ffmpeg ${code}`)),
+    );
     ff.stdin.end(pcm);
   });
 }
@@ -808,8 +846,8 @@ InsightLoop uses it for **meeting infographics** — a one-image hero card that 
 
 ```ts
 // packages/ai/src/image/infographic.ts
-import 'server-only';
-import { ai, callGemini } from '../client';
+import "server-only";
+import { ai, callGemini } from "../client";
 
 export async function generateMeetingInfographic(brief: {
   title: string;
@@ -824,16 +862,17 @@ ${brief.decisionsCount} key decisions, ${brief.attendeesCount} attendees, durati
 Style: minimalist, vector-feel, ${brief.palette}, soft shadows, no text artifacts, 16:9.`;
 
   const res = await callGemini(
-    () => ai.models.generateContent({
-      model: 'gemini-2.5-flash-image',
-      contents: [{ text: prompt }],
-      config: { responseModalities: ['IMAGE'] },
-    }),
-    { feature: 'image.infographic' },
+    () =>
+      ai.models.generateContent({
+        model: "gemini-2.5-flash-image",
+        contents: [{ text: prompt }],
+        config: { responseModalities: ["IMAGE"] },
+      }),
+    { feature: "image.infographic" },
   );
 
-  const part = res.candidates![0].content!.parts!.find(p => p.inlineData);
-  return Buffer.from(part!.inlineData!.data!, 'base64');
+  const part = res.candidates![0].content!.parts!.find((p) => p.inlineData);
+  return Buffer.from(part!.inlineData!.data!, "base64");
 }
 ```
 
@@ -849,8 +888,8 @@ InsightLoop v2 uses Live for the **in-meeting assistant** that listens to the li
 
 ```ts
 // packages/ai/src/live/session.ts
-import 'server-only';
-import { ai } from '../client';
+import "server-only";
+import { ai } from "../client";
 
 export async function mintEphemeralLiveToken(userId: string) {
   return ai.authTokens.create({
@@ -858,10 +897,11 @@ export async function mintEphemeralLiveToken(userId: string) {
       uses: 1,
       expireTime: new Date(Date.now() + 60_000).toISOString(),
       liveConnectConstraints: {
-        model: 'gemini-2.5-flash-live',
+        model: "gemini-2.5-flash-live",
         config: {
-          responseModalities: ['AUDIO'],
-          systemInstruction: 'You are an in-meeting assistant for InsightLoop. Stay quiet unless addressed by name.',
+          responseModalities: ["AUDIO"],
+          systemInstruction:
+            "You are an in-meeting assistant for InsightLoop. Stay quiet unless addressed by name.",
         },
       },
     },
@@ -870,17 +910,23 @@ export async function mintEphemeralLiveToken(userId: string) {
 
 export async function openServerSideLiveSession() {
   const session = await ai.live.connect({
-    model: 'gemini-2.5-flash-live',
+    model: "gemini-2.5-flash-live",
     config: {
-      responseModalities: ['AUDIO'],
+      responseModalities: ["AUDIO"],
       contextWindowCompression: { slidingWindow: {} },
-      tools: [{ functionDeclarations: [/* same as section 9 */] }],
+      tools: [
+        {
+          functionDeclarations: [
+            /* same as section 9 */
+          ],
+        },
+      ],
     },
     callbacks: {
-      onopen: () => console.log('live open'),
-      onmessage: msg => routeLiveMessage(msg),
-      onerror: err => console.error('live err', err),
-      onclose: () => console.log('live close'),
+      onopen: () => console.log("live open"),
+      onmessage: (msg) => routeLiveMessage(msg),
+      onerror: (err) => console.error("live err", err),
+      onclose: () => console.log("live close"),
     },
   });
   return session;
@@ -910,7 +956,7 @@ Our retry policy in `callGemini`: **exponential backoff starting 1s, doubling, m
 export function isRetryable(err: unknown): boolean {
   const code = (err as any)?.status ?? (err as any)?.code;
   if (code === 429 || code === 500 || code === 503 || code === 504) return true;
-  if ((err as Error)?.message === 'GEMINI_TIMEOUT') return true;
+  if ((err as Error)?.message === "GEMINI_TIMEOUT") return true;
   return false;
 }
 
@@ -918,7 +964,7 @@ export function jitter(ms: number, frac: number) {
   return ms * (1 + (Math.random() * 2 - 1) * frac);
 }
 
-export const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 ```
 
 `Retry-After` headers, when present on 429, override the backoff schedule. Errors are surfaced with rich context to Sentry: feature name, model, attempt number, last status code, response body excerpt.
@@ -939,9 +985,9 @@ Every Gemini response carries `usageMetadata`:
 
 ```ts
 // packages/ai/src/telemetry.ts
-import 'server-only';
-import { db } from '@insightloop/db';
-import { aiCalls } from '@insightloop/db/schema';
+import "server-only";
+import { db } from "@insightloop/db";
+import { aiCalls } from "@insightloop/db/schema";
 
 export async function recordAiCall(input: {
   feature: string;

@@ -10,7 +10,14 @@ interface TopbarProps {
   onNotifications?: () => void;
 }
 
-export function Topbar({ left, right, theme, onToggleTheme, onSearch, onNotifications }: TopbarProps) {
+export function Topbar({
+  left,
+  right,
+  theme,
+  onToggleTheme,
+  onSearch,
+  onNotifications,
+}: TopbarProps) {
   return (
     <header className="topbar">
       <div className="topbar-left">{left}</div>
@@ -19,7 +26,12 @@ export function Topbar({ left, right, theme, onToggleTheme, onSearch, onNotifica
         <button className="btn-icon" onClick={onSearch} aria-label="Search">
           <Search size={14} />
         </button>
-        <button className="btn-icon" onClick={onNotifications} aria-label="Notifications" style={{ position: "relative" }}>
+        <button
+          className="btn-icon"
+          onClick={onNotifications}
+          aria-label="Notifications"
+          style={{ position: "relative" }}
+        >
           <Bell size={14} />
           <span className="notif-dot" />
         </button>
@@ -38,7 +50,9 @@ export function Topbar({ left, right, theme, onToggleTheme, onSearch, onNotifica
 export function Brand({ onClick }: { onClick?: () => void }) {
   return (
     <button className="brand" onClick={onClick}>
-      <span className="brand-mark"><SummitMark size={12} /></span>
+      <span className="brand-mark">
+        <SummitMark size={12} />
+      </span>
       Summit
     </button>
   );
@@ -48,7 +62,9 @@ export function Crumb({ children, onClick }: { children: React.ReactNode; onClic
   return (
     <>
       <span className="crumb-sep">/</span>
-      <button className="crumb" onClick={onClick}>{children}</button>
+      <button className="crumb" onClick={onClick}>
+        {children}
+      </button>
     </>
   );
 }

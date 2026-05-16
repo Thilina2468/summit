@@ -12,12 +12,26 @@ from app.ai import get_ai_provider
 from app.ai.provider import MeetingEntities
 from app.db.engine import get_session
 from app.db.models import (
-    Meeting, TranscriptSegment, Speaker, Decision, ActionItem, Highlight,
-    Blocker, Change, FileDoc, Topic, MeetingTopic, AICall,
+    ActionItem,
+    Blocker,
+    Decision,
+    FileDoc,
+    Highlight,
+    Meeting,
+    MeetingTopic,
+    Speaker,
+    Topic,
+    TranscriptSegment,
 )
 from app.ids import (
-    segment_id, speaker_id, decision_id, action_item_id,
-    highlight_id, blocker_id, change_id, topic_id, file_id, ai_call_id,
+    action_item_id,
+    blocker_id,
+    decision_id,
+    file_id,
+    highlight_id,
+    segment_id,
+    speaker_id,
+    topic_id,
 )
 
 router = APIRouter(tags=["pipeline"])
@@ -38,10 +52,10 @@ async def finalize(body: FinalizeBody, session: AsyncSession = Depends(get_sessi
     provider = get_ai_provider()
     t0 = time.time()
 
-    print(f"\n╔══════════════════════════════════════════════════════════╗")
+    print("\n╔══════════════════════════════════════════════════════════╗")
     print(f"║  PIPELINE START — {mid}")
     print(f"║  Provider: {provider.name}")
-    print(f"╚══════════════════════════════════════════════════════════╝")
+    print("╚══════════════════════════════════════════════════════════╝")
 
     meeting = await session.get(Meeting, mid)
     if not meeting:
@@ -61,10 +75,17 @@ async def finalize(body: FinalizeBody, session: AsyncSession = Depends(get_sessi
         # Step 2: Insert segments
         for s in result.segments:
             s.id = s.id or segment_id()
-            session.add(TranscriptSegment(
-                id=s.id, meeting_id=mid, start_ms=s.start_ms, end_ms=s.end_ms,
-                speaker=s.speaker, text=s.text, confidence=s.confidence,
-            ))
+            session.add(
+                TranscriptSegment(
+                    id=s.id,
+                    meeting_id=mid,
+                    start_ms=s.start_ms,
+                    end_ms=s.end_ms,
+                    speaker=s.speaker,
+                    text=s.text,
+                    confidence=s.confidence,
+                )
+            )
         await session.commit()
 
         # Step 3: Speakers
@@ -74,10 +95,15 @@ async def finalize(body: FinalizeBody, session: AsyncSession = Depends(get_sessi
             st["ms"] += s.end_ms - s.start_ms
             st["turns"] += 1
         for label, st in spk_stats.items():
-            session.add(Speaker(
-                id=speaker_id(), project_id=meeting.project_id, label=label,
-                total_talk_ms=st["ms"], turn_count=st["turns"],
-            ))
+            session.add(
+                Speaker(
+                    id=speaker_id(),
+                    project_id=meeting.project_id,
+                    label=label,
+                    total_talk_ms=st["ms"],
+                    turn_count=st["turns"],
+                )
+            )
         await session.commit()
         _log(mid, "speakers", f"[OK] {len(spk_stats)} speakers")
 
@@ -92,7 +118,7 @@ async def finalize(body: FinalizeBody, session: AsyncSession = Depends(get_sessi
                 if seg:
                     seg.embedding = json.dumps(vecs[i])
         await session.commit()
-        _log(mid, "embed", f"[OK] {int((time.time()-t4)*1000)}ms — {len(vecs)} embedded")
+        _log(mid, "embed", f"[OK] {int((time.time() - t4) * 1000)}ms — {len(vecs)} embedded")
 
         # Step 5: Topics
         _log(mid, "topics", "Classifying…")
@@ -110,12 +136,17 @@ async def finalize(body: FinalizeBody, session: AsyncSession = Depends(get_sessi
         _log(mid, "decisions", "Extracting…")
         decisions = await provider.extract_decisions(result.segments)
         for d in decisions:
-            session.add(Decision(
-                id=decision_id(), meeting_id=mid, statement=d.statement,
-                rationale=d.rationale, dissenters=json.dumps(d.dissenters),
-                citations=json.dumps([c.__dict__ for c in d.citations]),
-                confidence=d.confidence,
-            ))
+            session.add(
+                Decision(
+                    id=decision_id(),
+                    meeting_id=mid,
+                    statement=d.statement,
+                    rationale=d.rationale,
+                    dissenters=json.dumps(d.dissenters),
+                    citations=json.dumps([c.__dict__ for c in d.citations]),
+                    confidence=d.confidence,
+                )
+            )
         await session.commit()
         _log(mid, "decisions", f"[OK] {len(decisions)} decisions")
 
@@ -123,12 +154,25 @@ async def finalize(body: FinalizeBody, session: AsyncSession = Depends(get_sessi
         _log(mid, "actions", "Extracting…")
         actions = await provider.extract_action_items(result.segments, speakers_list)
         for a in actions:
-            session.add(ActionItem(
-                id=action_item_id(), meeting_id=mid, project_id=meeting.project_id,
-                title=a.title, owner_speaker=a.owner_speaker, due_date=a.due_date,
-                priority=a.priority, evidence=json.dumps({"quote": a.evidence_quote, "segmentId": a.evidence_segment_id, "startMs": a.evidence_start_ms}),
-                confidence=a.confidence,
-            ))
+            session.add(
+                ActionItem(
+                    id=action_item_id(),
+                    meeting_id=mid,
+                    project_id=meeting.project_id,
+                    title=a.title,
+                    owner_speaker=a.owner_speaker,
+                    due_date=a.due_date,
+                    priority=a.priority,
+                    evidence=json.dumps(
+                        {
+                            "quote": a.evidence_quote,
+                            "segmentId": a.evidence_segment_id,
+                            "startMs": a.evidence_start_ms,
+                        }
+                    ),
+                    confidence=a.confidence,
+                )
+            )
         await session.commit()
         _log(mid, "actions", f"[OK] {len(actions)} items")
 
@@ -136,10 +180,16 @@ async def finalize(body: FinalizeBody, session: AsyncSession = Depends(get_sessi
         _log(mid, "highlights", "Extracting…")
         highlights = await provider.extract_highlights(result.segments)
         for h in highlights:
-            session.add(Highlight(
-                id=highlight_id(), meeting_id=mid,
-                start_ms=h.start_ms, end_ms=h.end_ms, label=h.label, rationale=h.rationale,
-            ))
+            session.add(
+                Highlight(
+                    id=highlight_id(),
+                    meeting_id=mid,
+                    start_ms=h.start_ms,
+                    end_ms=h.end_ms,
+                    label=h.label,
+                    rationale=h.rationale,
+                )
+            )
         await session.commit()
         _log(mid, "highlights", f"[OK] {len(highlights)} highlights")
 
@@ -149,10 +199,15 @@ async def finalize(body: FinalizeBody, session: AsyncSession = Depends(get_sessi
         new_blockers = 0
         for b in blockers:
             if b.is_new:
-                session.add(Blocker(
-                    id=blocker_id(), project_id=meeting.project_id, meeting_id=mid,
-                    description=b.description, owner=b.owner,
-                ))
+                session.add(
+                    Blocker(
+                        id=blocker_id(),
+                        project_id=meeting.project_id,
+                        meeting_id=mid,
+                        description=b.description,
+                        owner=b.owner,
+                    )
+                )
                 new_blockers += 1
         await session.commit()
         _log(mid, "blockers", f"[OK] {len(blockers)} detected, {new_blockers} new")
@@ -161,33 +216,50 @@ async def finalize(body: FinalizeBody, session: AsyncSession = Depends(get_sessi
         _log(mid, "summarize", "Generating…")
         detailed = await provider.summarize(result.segments, "detailed")
         short = await provider.summarize(result.segments, "short")
-        session.add(FileDoc(
-            id=file_id(), project_id=meeting.project_id, meeting_id=mid,
-            kind="summary", title=f"{meeting.title or 'Meeting'} — Summary", content=detailed,
-        ))
+        session.add(
+            FileDoc(
+                id=file_id(),
+                project_id=meeting.project_id,
+                meeting_id=mid,
+                kind="summary",
+                title=f"{meeting.title or 'Meeting'} — Summary",
+                content=detailed,
+            )
+        )
         await session.commit()
         _log(mid, "summarize", f"[OK] detailed: {len(detailed)} chars, short: {len(short)} chars")
 
         # Step 12: Update master
         _log(mid, "master", "Updating…")
         entities = MeetingEntities(
-            decisions=[d for d in decisions],
-            action_items=[a for a in actions],
-            highlights=[h for h in highlights],
+            decisions=list(decisions),
+            action_items=list(actions),
+            highlights=list(highlights),
             summary=short,
         )
-        existing_master = (await session.exec(
-            select(FileDoc).where(FileDoc.project_id == meeting.project_id, FileDoc.kind == "master")
-            .order_by(FileDoc.version.desc()).limit(1)  # type: ignore[union-attr]
-        )).first()
+        existing_master = (
+            await session.exec(
+                select(FileDoc)
+                .where(FileDoc.project_id == meeting.project_id, FileDoc.kind == "master")
+                .order_by(FileDoc.version.desc())
+                .limit(1)  # type: ignore[union-attr]
+            )
+        ).first()
         new_master = await provider.update_master(
-            existing_master.content if existing_master else "", entities, [],
+            existing_master.content if existing_master else "",
+            entities,
+            [],
         )
-        session.add(FileDoc(
-            id=file_id(), project_id=meeting.project_id, kind="master",
-            title="Master Document", content=new_master,
-            version=(existing_master.version + 1) if existing_master else 1,
-        ))
+        session.add(
+            FileDoc(
+                id=file_id(),
+                project_id=meeting.project_id,
+                kind="master",
+                title="Master Document",
+                content=new_master,
+                version=(existing_master.version + 1) if existing_master else 1,
+            )
+        )
         await session.commit()
         _log(mid, "master", f"[OK] {len(new_master)} chars")
 
@@ -197,11 +269,11 @@ async def finalize(body: FinalizeBody, session: AsyncSession = Depends(get_sessi
         await session.commit()
 
         total = time.time() - t0
-        print(f"\n╔══════════════════════════════════════════════════════════╗")
+        print("\n╔══════════════════════════════════════════════════════════╗")
         print(f"║  [OK] PIPELINE COMPLETE — {mid}")
         print(f"║  Total: {total:.1f}s | Segments: {len(result.segments)} | Decisions: {len(decisions)}")
         print(f"║  Actions: {len(actions)} | Highlights: {len(highlights)}")
-        print(f"╚══════════════════════════════════════════════════════════╝\n")
+        print("╚══════════════════════════════════════════════════════════╝\n")
 
         return {"success": True, "meeting_id": mid, "duration_ms": int(total * 1000)}
 

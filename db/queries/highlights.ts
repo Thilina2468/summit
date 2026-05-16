@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm';
-import { db } from '../client';
-import { highlights } from '../schema/highlights';
+import { eq } from "drizzle-orm";
+import { db } from "../client";
+import { highlights } from "../schema/highlights";
 
 export async function listHighlightsByMeeting(meetingId: string) {
   return db

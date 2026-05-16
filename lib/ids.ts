@@ -1,4 +1,4 @@
-import { nanoid } from 'nanoid';
+import { nanoid } from "nanoid";
 
 export function projectId(): string {
   return `proj_${nanoid(16)}`;

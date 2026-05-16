@@ -18,14 +18,20 @@ export function HomeScreen({ theme, onToggleTheme, onSearch, onNavigate }: Props
   const { data: meetings } = useApi(() => listMeetings(), []);
 
   const filters = ["All", "Saas", "Media", "Web Service"];
-  const filtered = filter === "All"
-    ? projects
-    : projects?.filter((p) => p.category === filter.toLowerCase().replace(" ", "-"));
+  const filtered =
+    filter === "All"
+      ? projects
+      : projects?.filter((p) => p.category === filter.toLowerCase().replace(" ", "-"));
 
   return (
     <div className="screen">
       <Topbar
-        left={<><Brand onClick={() => onNavigate("home")} /><Crumb>Workspace</Crumb></>}
+        left={
+          <>
+            <Brand onClick={() => onNavigate("home")} />
+            <Crumb>Workspace</Crumb>
+          </>
+        }
         theme={theme}
         onToggleTheme={onToggleTheme}
         onSearch={onSearch}
@@ -36,7 +42,9 @@ export function HomeScreen({ theme, onToggleTheme, onSearch, onNavigate }: Props
           <div className="home-hero">
             <div>
               <h1>Good morning, Jules</h1>
-              <p>{meetings?.length ?? 0} meetings captured · {projects?.length ?? 0} active projects</p>
+              <p>
+                {meetings?.length ?? 0} meetings captured · {projects?.length ?? 0} active projects
+              </p>
             </div>
             <button className="btn-primary" onClick={() => onNavigate("new-project")}>
               <Plus size={13} /> New project
@@ -47,27 +55,43 @@ export function HomeScreen({ theme, onToggleTheme, onSearch, onNavigate }: Props
           <div className="filter-row">
             <div className="tabs">
               {filters.map((f) => (
-                <button key={f} className={`tab ${filter === f ? "active" : ""}`} onClick={() => setFilter(f)}>
+                <button
+                  key={f}
+                  className={`tab ${filter === f ? "active" : ""}`}
+                  onClick={() => setFilter(f)}
+                >
                   {f}
                 </button>
               ))}
             </div>
             <div style={{ flex: 1 }} />
-            <button className="btn-outline"><Filter size={13} /> Filter</button>
-            <button className="btn-outline"><Sort size={13} /> Sort</button>
+            <button className="btn-outline">
+              <Filter size={13} /> Filter
+            </button>
+            <button className="btn-outline">
+              <Sort size={13} /> Sort
+            </button>
           </div>
 
           {/* Projects grid */}
           <div className="section-title">Projects · {filtered?.length ?? 0}</div>
           <div className="project-grid">
             {(filtered ?? []).map((p) => (
-              <button key={p.id} className="project-card" onClick={() => onNavigate("dashboard", p.id)}>
+              <button
+                key={p.id}
+                className="project-card"
+                onClick={() => onNavigate("dashboard", p.id)}
+              >
                 <div className="head">
                   <span className="badge">{p.category}</span>
-                  <span className="arrow-btn"><ArrowRight size={14} /></span>
+                  <span className="arrow-btn">
+                    <ArrowRight size={14} />
+                  </span>
                 </div>
                 <div className="title">{p.name}</div>
-                <div className="sub">{p.meeting_count ?? 0} meeting{(p.meeting_count ?? 0) !== 1 ? "s" : ""}</div>
+                <div className="sub">
+                  {p.meeting_count ?? 0} meeting{(p.meeting_count ?? 0) !== 1 ? "s" : ""}
+                </div>
                 <div className="desc">{p.description}</div>
                 <div className="foot">
                   <span className="last">Last updated · {p.created_at?.slice(0, 10)}</span>
@@ -80,12 +104,18 @@ export function HomeScreen({ theme, onToggleTheme, onSearch, onNavigate }: Props
           <div className="section-title">Recent meetings · {meetings?.length ?? 0}</div>
           <div className="list">
             {(meetings ?? []).slice(0, 5).map((m) => (
-              <button key={m.id} className="list-row" onClick={() => onNavigate("meeting", m.project_id)}>
+              <button
+                key={m.id}
+                className="list-row"
+                onClick={() => onNavigate("meeting", m.project_id)}
+              >
                 <span className="dot" />
                 <span className="row-title">{m.title ?? "Untitled"}</span>
                 <span style={{ flex: 1 }} />
                 <span className="row-meta">{m.recorded_at?.slice(0, 10)}</span>
-                <span className="row-meta">{m.duration_sec ? `${Math.ceil(m.duration_sec / 60)} min` : ""}</span>
+                <span className="row-meta">
+                  {m.duration_sec ? `${Math.ceil(m.duration_sec / 60)} min` : ""}
+                </span>
               </button>
             ))}
           </div>

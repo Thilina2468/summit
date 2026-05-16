@@ -1,6 +1,6 @@
-import { getAllEmbeddingsForProject, searchSegmentsFTS } from '@/db/queries/segments';
-import { getAIProvider } from '@/lib/ai';
-import { cosineSimilarity } from './cosine';
+import { getAllEmbeddingsForProject, searchSegmentsFTS } from "@/db/queries/segments";
+import { getAIProvider } from "@/lib/ai";
+import { cosineSimilarity } from "./cosine";
 
 interface RetrievedSegment {
   id: string;
@@ -146,7 +146,5 @@ export async function hybridSearch(
     }
   }
 
-  return [...segmentMap.values()]
-    .sort((a, b) => b.score - a.score)
-    .slice(0, topK);
+  return [...segmentMap.values()].sort((a, b) => b.score - a.score).slice(0, topK);
 }

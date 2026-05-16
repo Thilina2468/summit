@@ -1,6 +1,6 @@
-import { eq, desc } from 'drizzle-orm';
-import { db } from '../client';
-import { changes } from '../schema/changes';
+import { eq, desc } from "drizzle-orm";
+import { db } from "../client";
+import { changes } from "../schema/changes";
 
 export async function listChangesByProject(projectId: string) {
   return db

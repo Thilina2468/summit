@@ -1,7 +1,7 @@
-import { eq, and } from 'drizzle-orm';
-import { db } from '../client';
-import { speakers } from '../schema/speakers';
-import { speakerId as genSpeakerId } from '@/lib/ids';
+import { eq, and } from "drizzle-orm";
+import { db } from "../client";
+import { speakers } from "../schema/speakers";
+import { speakerId as genSpeakerId } from "@/lib/ids";
 
 export async function listSpeakersByProject(projectId: string) {
   return db.select().from(speakers).where(eq(speakers.projectId, projectId));

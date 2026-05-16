@@ -18,7 +18,9 @@ export function ChatBar({ placeholder = "Ask Summit anything…", onSend }: Chat
   return (
     <div className="chat-bar">
       <div className="chat-wrap">
-        <span className="chat-lead"><Search size={14} /></span>
+        <span className="chat-lead">
+          <Search size={14} />
+        </span>
         <input
           className="chat-input-bare"
           placeholder={placeholder}
@@ -26,8 +28,12 @@ export function ChatBar({ placeholder = "Ask Summit anything…", onSend }: Chat
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSend()}
         />
-        <button className="btn-icon" aria-label="Voice"><Mic size={14} /></button>
-        <button className="btn-icon btn-send" onClick={handleSend} aria-label="Send"><Send size={13} /></button>
+        <button className="btn-icon" aria-label="Voice">
+          <Mic size={14} />
+        </button>
+        <button className="btn-icon btn-send" onClick={handleSend} aria-label="Send">
+          <Send size={13} />
+        </button>
       </div>
     </div>
   );

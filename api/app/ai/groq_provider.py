@@ -10,6 +10,7 @@ from typing import Any
 
 from groq import Groq
 
+from app.ai import prompts
 from app.ai.provider import (
     AIProvider,
     Citation,
@@ -22,7 +23,6 @@ from app.ai.provider import (
     TranscriptResult,
     TranscriptSegment,
 )
-from app.ai import prompts
 from app.config import get_settings
 
 SMART = "llama-3.3-70b-versatile"
@@ -66,7 +66,6 @@ class GroqProvider(AIProvider):
     async def transcribe(self, audio: bytes, mime_type: str) -> TranscriptResult:
         if not audio:
             # Fixture fallback
-            import importlib.resources
             import pathlib
 
             fixture_path = pathlib.Path(__file__).parent / "fixtures" / "transcript_kickoff.json"
@@ -80,7 +79,8 @@ class GroqProvider(AIProvider):
             return TranscriptResult(segments=[])
 
         c = _client()
-        import tempfile, os
+        import os
+        import tempfile
 
         ext = "webm" if "webm" in mime_type else "wav"
         with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as f:
@@ -97,12 +97,14 @@ class GroqProvider(AIProvider):
                 )
             segs = []
             for i, seg in enumerate(getattr(res, "segments", []) or []):
-                segs.append(TranscriptSegment(
-                    start_ms=int(seg["start"] * 1000),
-                    end_ms=int(seg["end"] * 1000),
-                    speaker=f"Speaker {(i % 3) + 1}",
-                    text=seg["text"].strip(),
-                ))
+                segs.append(
+                    TranscriptSegment(
+                        start_ms=int(seg["start"] * 1000),
+                        end_ms=int(seg["end"] * 1000),
+                        speaker=f"Speaker {(i % 3) + 1}",
+                        text=seg["text"].strip(),
+                    )
+                )
             return TranscriptResult(
                 segments=segs,
                 language=getattr(res, "language", "en") or "en",
@@ -146,53 +148,89 @@ class GroqProvider(AIProvider):
         return result
 
     async def extract_decisions(self, segments: list[TranscriptSegment]) -> list[ExtractedDecision]:
-        raw = await _chat(SMART, "Extract structured JSON.", prompts.extract_decisions(segments), json_mode=True, temp=0)
+        raw = await _chat(
+            SMART,
+            "Extract structured JSON.",
+            prompts.extract_decisions(segments),
+            json_mode=True,
+            temp=0,
+        )
         data = _parse_json(raw, {"decisions": []})
         out = []
         for d in data.get("decisions", []):
-            out.append(ExtractedDecision(
-                statement=d.get("statement", ""),
-                rationale=d.get("rationale", ""),
-                dissenters=d.get("dissenters", []),
-                citations=[Citation(
-                    segment_id=c.get("segmentId", c.get("segment_id", "")),
-                    start_ms=c.get("startMs", c.get("start_ms", 0)),
-                    end_ms=c.get("endMs", c.get("end_ms", 0)),
-                ) for c in d.get("citations", [])],
-                confidence=d.get("confidence", 0.8),
-            ))
+            out.append(
+                ExtractedDecision(
+                    statement=d.get("statement", ""),
+                    rationale=d.get("rationale", ""),
+                    dissenters=d.get("dissenters", []),
+                    citations=[
+                        Citation(
+                            segment_id=c.get("segmentId", c.get("segment_id", "")),
+                            start_ms=c.get("startMs", c.get("start_ms", 0)),
+                            end_ms=c.get("endMs", c.get("end_ms", 0)),
+                        )
+                        for c in d.get("citations", [])
+                    ],
+                    confidence=d.get("confidence", 0.8),
+                )
+            )
         return out
 
-    async def extract_action_items(self, segments: list[TranscriptSegment], speakers: list[str]) -> list[ExtractedActionItem]:
-        raw = await _chat(SMART, "Extract structured JSON.", prompts.extract_action_items(segments, speakers), json_mode=True, temp=0)
+    async def extract_action_items(
+        self, segments: list[TranscriptSegment], speakers: list[str]
+    ) -> list[ExtractedActionItem]:
+        raw = await _chat(
+            SMART,
+            "Extract structured JSON.",
+            prompts.extract_action_items(segments, speakers),
+            json_mode=True,
+            temp=0,
+        )
         data = _parse_json(raw, {"actionItems": []})
         out = []
         for a in data.get("actionItems", []):
             ev = a.get("evidence", {})
-            out.append(ExtractedActionItem(
-                title=a.get("title", ""),
-                owner_speaker=a.get("ownerSpeaker", ""),
-                due_date=a.get("dueDate", ""),
-                priority=a.get("priority", "medium"),
-                evidence_quote=ev.get("quote", ""),
-                evidence_segment_id=ev.get("segmentId", ""),
-                evidence_start_ms=ev.get("startMs", 0),
-                confidence=a.get("confidence", 0.8),
-            ))
+            out.append(
+                ExtractedActionItem(
+                    title=a.get("title", ""),
+                    owner_speaker=a.get("ownerSpeaker", ""),
+                    due_date=a.get("dueDate", ""),
+                    priority=a.get("priority", "medium"),
+                    evidence_quote=ev.get("quote", ""),
+                    evidence_segment_id=ev.get("segmentId", ""),
+                    evidence_start_ms=ev.get("startMs", 0),
+                    confidence=a.get("confidence", 0.8),
+                )
+            )
         return out
 
     async def extract_highlights(self, segments: list[TranscriptSegment]) -> list[ExtractedHighlight]:
-        raw = await _chat(SMART, "Extract structured JSON.", prompts.extract_highlights(segments), json_mode=True, temp=0)
+        raw = await _chat(
+            SMART,
+            "Extract structured JSON.",
+            prompts.extract_highlights(segments),
+            json_mode=True,
+            temp=0,
+        )
         data = _parse_json(raw, {"highlights": []})
-        return [ExtractedHighlight(
-            start_ms=h.get("startMs", h.get("start_ms", 0)),
-            end_ms=h.get("endMs", h.get("end_ms", 0)),
-            label=h.get("label", ""),
-            rationale=h.get("rationale", ""),
-        ) for h in data.get("highlights", [])]
+        return [
+            ExtractedHighlight(
+                start_ms=h.get("startMs", h.get("start_ms", 0)),
+                end_ms=h.get("endMs", h.get("end_ms", 0)),
+                label=h.get("label", ""),
+                rationale=h.get("rationale", ""),
+            )
+            for h in data.get("highlights", [])
+        ]
 
     async def classify_topics(self, segments: list[TranscriptSegment]) -> list[str]:
-        raw = await _chat(FAST, "Classify topics. Return JSON.", prompts.classify_topics(segments), json_mode=True, temp=0)
+        raw = await _chat(
+            FAST,
+            "Classify topics. Return JSON.",
+            prompts.classify_topics(segments),
+            json_mode=True,
+            temp=0,
+        )
         data = _parse_json(raw, {"topics": []})
         return data.get("topics", [])
 
@@ -203,28 +241,48 @@ class GroqProvider(AIProvider):
         if not prior:
             return []
         raw = await _chat(
-            SMART, "Detect changes. Return JSON.",
-            prompts.detect_changes(json.dumps(current.__dict__, default=str), [json.dumps(p.__dict__, default=str) for p in prior]),
-            json_mode=True, temp=0,
+            SMART,
+            "Detect changes. Return JSON.",
+            prompts.detect_changes(
+                json.dumps(current.__dict__, default=str),
+                [json.dumps(p.__dict__, default=str) for p in prior],
+            ),
+            json_mode=True,
+            temp=0,
         )
         data = _parse_json(raw, {"changes": []})
         return [DetectedChange(**c) for c in data.get("changes", [])]
 
-    async def detect_blockers(self, segments: list[TranscriptSegment], existing: list[dict[str, str]]) -> list[ExtractedBlocker]:
-        raw = await _chat(FAST, "Detect blockers. Return JSON.", prompts.detect_blockers(segments, existing), json_mode=True, temp=0)
+    async def detect_blockers(
+        self, segments: list[TranscriptSegment], existing: list[dict[str, str]]
+    ) -> list[ExtractedBlocker]:
+        raw = await _chat(
+            FAST,
+            "Detect blockers. Return JSON.",
+            prompts.detect_blockers(segments, existing),
+            json_mode=True,
+            temp=0,
+        )
         data = _parse_json(raw, {"blockers": []})
         out = []
         for b in data.get("blockers", []):
-            out.append(ExtractedBlocker(
-                description=b.get("description", ""),
-                owner=b.get("owner", ""),
-                is_new=b.get("isNew", True),
-                existing_blocker_id=b.get("existingBlockerId", ""),
-            ))
+            out.append(
+                ExtractedBlocker(
+                    description=b.get("description", ""),
+                    owner=b.get("owner", ""),
+                    is_new=b.get("isNew", True),
+                    existing_blocker_id=b.get("existingBlockerId", ""),
+                )
+            )
         return out
 
     async def update_master(self, old_master: str, entities: MeetingEntities, context: list[str]) -> str:
-        return await _chat(SMART, "Maintain project docs.", prompts.update_master(old_master, json.dumps(entities.__dict__, default=str), context), temp=0.3)
+        return await _chat(
+            SMART,
+            "Maintain project docs.",
+            prompts.update_master(old_master, json.dumps(entities.__dict__, default=str), context),
+            temp=0.3,
+        )
 
     async def chat_stream(self, messages: list[dict[str, str]], context: list[str]) -> AsyncIterator[str]:
         c = _client()

@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { ChevronUp, ChevronDown, Send, Mic } from 'lucide-react';
+import { useState } from "react";
+import { ChevronUp, ChevronDown, Send, Mic } from "lucide-react";
 
 interface Segment {
   id: string;
@@ -67,10 +67,10 @@ export function MeetingDetailClient({
   files,
 }: MeetingDetailClientProps) {
   const [chatOpen, setChatOpen] = useState(false);
-  const [chatInput, setChatInput] = useState('');
+  const [chatInput, setChatInput] = useState("");
   const [chatMessages, setChatMessages] = useState<Array<{ role: string; content: string }>>([]);
 
-  const title = meeting?.title ?? 'Meeting 01';
+  const title = meeting?.title ?? "Meeting 01";
 
   return (
     <div className="relative px-[70px] pb-4">
@@ -92,23 +92,15 @@ export function MeetingDetailClient({
                 {segments.map((seg) => (
                   <div key={seg.id} className="rounded-[10px] bg-white/50 p-3">
                     <div className="flex items-center gap-2">
-                      <span className="text-[13px] font-semibold text-black">
-                        {seg.speaker}
-                      </span>
-                      <span className="text-[11px] text-black/30">
-                        {fmtMs(seg.startMs)}
-                      </span>
+                      <span className="text-[13px] font-semibold text-black">{seg.speaker}</span>
+                      <span className="text-[11px] text-black/30">{fmtMs(seg.startMs)}</span>
                     </div>
-                    <p className="mt-1 text-[12px] leading-[1.5] text-black/60">
-                      {seg.text}
-                    </p>
+                    <p className="mt-1 text-[12px] leading-[1.5] text-black/60">{seg.text}</p>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-center text-[13px] text-black/30">
-                No transcript yet
-              </p>
+              <p className="text-center text-[13px] text-black/30">No transcript yet</p>
             )}
           </div>
         </div>
@@ -129,14 +121,10 @@ export function MeetingDetailClient({
                   <div key={h.id} className="mb-2 rounded-[10px] bg-white/50 p-3">
                     <div className="flex items-center gap-2">
                       <div className="h-2 w-2 rounded-full bg-black" />
-                      <span className="text-[14px] font-medium text-black">
-                        {h.label}
-                      </span>
+                      <span className="text-[14px] font-medium text-black">{h.label}</span>
                     </div>
                     {h.rationale && (
-                      <p className="mt-1 pl-4 text-[12px] text-black/40">
-                        {h.rationale}
-                      </p>
+                      <p className="mt-1 pl-4 text-[12px] text-black/40">{h.rationale}</p>
                     )}
                     <p className="mt-1 pl-4 text-[11px] text-black/25">
                       {fmtMs(h.startMs)} – {fmtMs(h.endMs)}
@@ -154,14 +142,8 @@ export function MeetingDetailClient({
                 </h3>
                 {decisions.map((d) => (
                   <div key={d.id} className="mb-2 rounded-[10px] bg-white/50 p-3">
-                    <p className="text-[14px] font-medium text-black">
-                      {d.statement}
-                    </p>
-                    {d.rationale && (
-                      <p className="mt-1 text-[12px] text-black/40">
-                        {d.rationale}
-                      </p>
-                    )}
+                    <p className="text-[14px] font-medium text-black">{d.statement}</p>
+                    {d.rationale && <p className="mt-1 text-[12px] text-black/40">{d.rationale}</p>}
                   </div>
                 ))}
               </section>
@@ -174,28 +156,35 @@ export function MeetingDetailClient({
                   Action Items
                 </h3>
                 {actionItems.map((a) => (
-                  <div key={a.id} className="mb-2 flex items-start gap-3 rounded-[10px] bg-white/50 p-3">
-                    <div className={`mt-1 h-4 w-4 shrink-0 rounded border-2 border-black ${a.status === 'done' ? 'bg-black' : ''}`} />
+                  <div
+                    key={a.id}
+                    className="mb-2 flex items-start gap-3 rounded-[10px] bg-white/50 p-3"
+                  >
+                    <div
+                      className={`mt-1 h-4 w-4 shrink-0 rounded border-2 border-black ${a.status === "done" ? "bg-black" : ""}`}
+                    />
                     <div className="flex-1">
-                      <p className={`text-[14px] font-medium text-black ${a.status === 'done' ? 'line-through opacity-50' : ''}`}>
+                      <p
+                        className={`text-[14px] font-medium text-black ${a.status === "done" ? "line-through opacity-50" : ""}`}
+                      >
                         {a.title}
                       </p>
                       <div className="mt-1 flex items-center gap-3">
                         {a.ownerSpeaker && (
-                          <span className="text-[12px] text-black/40">
-                            {a.ownerSpeaker}
-                          </span>
+                          <span className="text-[12px] text-black/40">{a.ownerSpeaker}</span>
                         )}
                         {a.dueDate && (
-                          <span className="text-[12px] text-black/30">
-                            Due: {a.dueDate}
-                          </span>
+                          <span className="text-[12px] text-black/30">Due: {a.dueDate}</span>
                         )}
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                          a.priority === 'urgent' ? 'bg-black text-white' :
-                          a.priority === 'high' ? 'bg-black/20 text-black' :
-                          'bg-black/10 text-black/50'
-                        }`}>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                            a.priority === "urgent"
+                              ? "bg-black text-white"
+                              : a.priority === "high"
+                                ? "bg-black/20 text-black"
+                                : "bg-black/10 text-black/50"
+                          }`}
+                        >
                           {a.priority}
                         </span>
                       </div>
@@ -206,9 +195,7 @@ export function MeetingDetailClient({
             )}
 
             {decisions.length === 0 && actionItems.length === 0 && highlights.length === 0 && (
-              <p className="text-center text-[14px] text-black/30">
-                No insights extracted yet
-              </p>
+              <p className="text-center text-[14px] text-black/30">No insights extracted yet</p>
             )}
           </div>
         </div>
@@ -224,9 +211,7 @@ export function MeetingDetailClient({
                 {files.map((f) => (
                   <details key={f.id} className="rounded-[10px] bg-white/50">
                     <summary className="cursor-pointer p-3">
-                      <span className="text-[14px] font-medium text-black">
-                        {f.title}
-                      </span>
+                      <span className="text-[14px] font-medium text-black">{f.title}</span>
                       <span className="ml-2 rounded-full bg-black/10 px-2 py-0.5 text-[10px] font-medium text-black/40">
                         {f.kind}
                       </span>
@@ -234,16 +219,14 @@ export function MeetingDetailClient({
                     <div className="border-t border-black/10 px-3 pb-3 pt-2">
                       <pre className="whitespace-pre-wrap text-[11px] leading-[1.6] text-black/60">
                         {f.content.slice(0, 500)}
-                        {f.content.length > 500 ? '...' : ''}
+                        {f.content.length > 500 ? "..." : ""}
                       </pre>
                     </div>
                   </details>
                 ))}
               </div>
             ) : (
-              <p className="text-center text-[13px] text-black/30">
-                No documents yet
-              </p>
+              <p className="text-center text-[13px] text-black/30">No documents yet</p>
             )}
           </div>
         </div>
@@ -272,7 +255,7 @@ export function MeetingDetailClient({
                   <div
                     key={i}
                     className={`max-w-[453px] rounded-[11px] bg-[#d9d9d9] px-4 py-2 ${
-                      msg.role === 'user' ? 'self-start' : 'self-end'
+                      msg.role === "user" ? "self-start" : "self-end"
                     }`}
                   >
                     <p className="text-[14px] text-black">{msg.content}</p>
@@ -288,13 +271,17 @@ export function MeetingDetailClient({
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && chatInput.trim()) {
+                  if (e.key === "Enter" && chatInput.trim()) {
                     setChatMessages((prev) => [
                       ...prev,
-                      { role: 'user', content: chatInput.trim() },
-                      { role: 'assistant', content: 'Based on the meeting, the team decided on flat $99/seat pricing [seg:seg_fixture_003], pushing beta to August 15 [seg:seg_fixture_007], and escalating the SSO vendor blocker [seg:seg_fixture_012].' },
+                      { role: "user", content: chatInput.trim() },
+                      {
+                        role: "assistant",
+                        content:
+                          "Based on the meeting, the team decided on flat $99/seat pricing [seg:seg_fixture_003], pushing beta to August 15 [seg:seg_fixture_007], and escalating the SSO vendor blocker [seg:seg_fixture_012].",
+                      },
                     ]);
-                    setChatInput('');
+                    setChatInput("");
                   }
                 }}
                 placeholder="Ask about this meeting..."
@@ -329,5 +316,5 @@ function fmtMs(ms: number): string {
   const sec = Math.floor(ms / 1000);
   const m = Math.floor(sec / 60);
   const s = sec % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }

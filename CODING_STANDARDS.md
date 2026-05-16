@@ -50,27 +50,27 @@ The base `tsconfig.base.json` enables the strictest reasonable setting and every
     "verbatimModuleSyntax": true,
     "moduleResolution": "bundler",
     "target": "ES2023",
-    "skipLibCheck": true
-  }
+    "skipLibCheck": true,
+  },
 }
 ```
 
 Always use `import type` for type-only imports. With `verbatimModuleSyntax`, the compiler will emit an error if you forget; the rule exists because `import type` cannot be erased into a side-effect import at runtime, which keeps tree-shaking honest:
 
 ```ts
-import type { ActionItem } from '@insightloop/schemas';
-import { createActionItem } from './action-items';
+import type { ActionItem } from "@insightloop/schemas";
+import { createActionItem } from "./action-items";
 ```
 
 Prefer discriminated unions over TypeScript `enum`. Use Zod `z.enum` and infer the union:
 
 ```ts
-export const MeetingStatusSchema = z.enum(['queued', 'processing', 'ready', 'failed']);
+export const MeetingStatusSchema = z.enum(["queued", "processing", "ready", "failed"]);
 export type MeetingStatus = z.infer<typeof MeetingStatusSchema>;
 
 type MeetingEvent =
-  | { kind: 'transcribed'; meetingId: MeetingId; durationMs: number }
-  | { kind: 'failed'; meetingId: MeetingId; cause: AppError };
+  | { kind: "transcribed"; meetingId: MeetingId; durationMs: number }
+  | { kind: "failed"; meetingId: MeetingId; cause: AppError };
 ```
 
 Mark shared inputs `Readonly<T>` so callees cannot mutate inputs the caller still holds. This is especially important for objects passed across package boundaries.
@@ -83,12 +83,12 @@ Brand IDs so a `MeetingId` cannot accidentally be assigned to an `OrgId`:
 // packages/schemas/src/brand.ts
 export type Brand<T, B extends string> = T & { readonly __brand: B };
 
-export type MeetingId = Brand<string, 'MeetingId'>;
-export type OrgId = Brand<string, 'OrgId'>;
-export type UserId = Brand<string, 'UserId'>;
+export type MeetingId = Brand<string, "MeetingId">;
+export type OrgId = Brand<string, "OrgId">;
+export type UserId = Brand<string, "UserId">;
 
-export const MeetingIdSchema = z.string().uuid().brand<'MeetingId'>();
-export const OrgIdSchema = z.string().uuid().brand<'OrgId'>();
+export const MeetingIdSchema = z.string().uuid().brand<"MeetingId">();
+export const OrgIdSchema = z.string().uuid().brand<"OrgId">();
 ```
 
 Brand checking is structural, costs nothing at runtime, and prevents an entire class of bug where a query is run with the wrong identifier.
@@ -103,10 +103,10 @@ A correct boundary looks like this:
 
 ```tsx
 // app/meetings/[id]/page.tsx  (Server Component)
-import { Suspense } from 'react';
-import { getMeeting } from '@/server/meetings/queries';
-import { TranscriptPlayer } from './transcript-player';
-import { CopyShareLinkButton } from './copy-share-link-button';
+import { Suspense } from "react";
+import { getMeeting } from "@/server/meetings/queries";
+import { TranscriptPlayer } from "./transcript-player";
+import { CopyShareLinkButton } from "./copy-share-link-button";
 
 export default async function MeetingPage({ params }: { params: { id: string } }) {
   const meeting = await getMeeting(params.id);
@@ -133,19 +133,21 @@ No props drilling beyond two levels. If you need three, lift to a context provid
 Form state uses `react-hook-form` with the Zod resolver and submits through a Server Action:
 
 ```tsx
-'use client';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { CreateMeetingSchema, type CreateMeetingInput } from '@/schemas/meetings';
-import { createMeeting } from '@/server/meetings/actions';
+"use client";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { CreateMeetingSchema, type CreateMeetingInput } from "@/schemas/meetings";
+import { createMeeting } from "@/server/meetings/actions";
 
 export function NewMeetingForm() {
   const form = useForm<CreateMeetingInput>({ resolver: zodResolver(CreateMeetingSchema) });
   return (
-    <form action={async (fd) => {
-      const result = await createMeeting(Object.fromEntries(fd) as CreateMeetingInput);
-      if (!result.ok) form.setError('root', { message: result.error.message });
-    }}>
+    <form
+      action={async (fd) => {
+        const result = await createMeeting(Object.fromEntries(fd) as CreateMeetingInput);
+        if (!result.ok) form.setError("root", { message: result.error.message });
+      }}
+    >
       {/* fields */}
     </form>
   );
@@ -164,11 +166,11 @@ The shape of a Server Action is fixed:
 
 ```ts
 // server/meetings/actions.ts
-'use server';
-import 'server-only';
+"use server";
+import "server-only";
 
 export async function createMeeting(input: unknown): Promise<ActionResult<Meeting>> {
-  return withSpan('action.createMeeting', async () => {
+  return withSpan("action.createMeeting", async () => {
     const parsed = CreateMeetingSchema.parse(input);
     const { orgId, userId } = await assertOrg();
     try {
@@ -199,8 +201,8 @@ All handlers declare runtime explicitly so reviewers can see at a glance:
 
 ```ts
 // app/api/meetings/[id]/transcript/route.ts
-export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 ```
 
 Use the Edge runtime only when the handler genuinely fits (no Node APIs, no heavy deps); the default is Node so Drizzle and the Gemini SDK work without polyfills.
@@ -218,7 +220,7 @@ export function errorResponse(problem: AppError): Response {
       status: problem.httpStatus ?? 500,
       correlationId: problem.correlationId,
     }),
-    { status: problem.httpStatus ?? 500, headers: { 'content-type': 'application/problem+json' } },
+    { status: problem.httpStatus ?? 500, headers: { "content-type": "application/problem+json" } },
   );
 }
 ```
@@ -236,12 +238,14 @@ Every table has an `org_id` column (`uuid`, not null, indexed). Row-level securi
 Naming: tables are snake_case plural (`meetings`, `action_items`, `transcript_segments`). Columns are snake_case (`created_at`, `org_id`). Drizzle relations are explicit:
 
 ```ts
-export const meetings = pgTable('meetings', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id),
-  title: text('title').notNull(),
-  status: meetingStatusEnum('status').notNull().default('queued'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+export const meetings = pgTable("meetings", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  orgId: uuid("org_id")
+    .notNull()
+    .references(() => orgs.id),
+  title: text("title").notNull(),
+  status: meetingStatusEnum("status").notNull().default("queued"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const meetingsRelations = relations(meetings, ({ many, one }) => ({
@@ -257,11 +261,11 @@ A correct, tenant-scoped query:
 
 ```ts
 // packages/db/queries/meetings.ts
-import { eq, and } from 'drizzle-orm';
-import 'server-only';
-import { db } from '../client';
-import { meetings } from '../schema';
-import type { MeetingId, OrgId } from '@insightloop/schemas';
+import { eq, and } from "drizzle-orm";
+import "server-only";
+import { db } from "../client";
+import { meetings } from "../schema";
+import type { MeetingId, OrgId } from "@insightloop/schemas";
 
 export async function findMeetingById(orgId: OrgId, id: MeetingId) {
   return db.query.meetings.findFirst({
@@ -281,19 +285,19 @@ Prompt templates live in `packages/ai/src/prompts/`. Each prompt is a pure funct
 
 ```ts
 // packages/ai/src/prompts/summarize-meeting.ts
-import type { TranscriptSegment } from '@insightloop/schemas';
+import type { TranscriptSegment } from "@insightloop/schemas";
 
 export function summarizeMeetingPrompt(args: {
   readonly transcript: ReadonlyArray<TranscriptSegment>;
   readonly participants: ReadonlyArray<string>;
 }): string {
   return [
-    'You are an executive assistant summarizing a meeting.',
-    `Participants: ${args.participants.join(', ')}.`,
-    'Output strict JSON matching the provided schema. Cite every claim with segment IDs.',
-    'Transcript:',
-    args.transcript.map((s) => `[${s.id} @${s.startMs}ms ${s.speaker}] ${s.text}`).join('\n'),
-  ].join('\n\n');
+    "You are an executive assistant summarizing a meeting.",
+    `Participants: ${args.participants.join(", ")}.`,
+    "Output strict JSON matching the provided schema. Cite every claim with segment IDs.",
+    "Transcript:",
+    args.transcript.map((s) => `[${s.id} @${s.startMs}ms ${s.speaker}] ${s.text}`).join("\n"),
+  ].join("\n\n");
 }
 ```
 
@@ -302,10 +306,12 @@ Structured output schemas live in `packages/ai/src/schemas/` as Zod schemas, con
 ```ts
 export const MeetingSummarySchema = z.object({
   tldr: z.string().min(20).max(500),
-  highlights: z.array(z.object({
-    text: z.string(),
-    citations: z.array(SegmentCitationSchema).min(1),
-  })),
+  highlights: z.array(
+    z.object({
+      text: z.string(),
+      citations: z.array(SegmentCitationSchema).min(1),
+    }),
+  ),
   actionItems: z.array(ActionItemSchema),
 });
 export type MeetingSummary = z.infer<typeof MeetingSummarySchema>;
@@ -315,9 +321,18 @@ Model selection lives in one place, `packages/ai/src/models.ts`, mapping feature
 
 ```ts
 export const MODELS = {
-  'meeting.summarize': { primary: 'gemini-2.5-pro', fallback: 'gemini-2.5-flash', thinkingBudget: 4096, timeoutMs: 120_000 },
-  'meeting.extractActions': { primary: 'gemini-2.5-flash', thinkingBudget: 1024, timeoutMs: 30_000 },
-  'chat.realtime': { primary: 'gemini-2.5-flash', thinkingBudget: 0, timeoutMs: 30_000 },
+  "meeting.summarize": {
+    primary: "gemini-2.5-pro",
+    fallback: "gemini-2.5-flash",
+    thinkingBudget: 4096,
+    timeoutMs: 120_000,
+  },
+  "meeting.extractActions": {
+    primary: "gemini-2.5-flash",
+    thinkingBudget: 1024,
+    timeoutMs: 30_000,
+  },
+  "chat.realtime": { primary: "gemini-2.5-flash", thinkingBudget: 0, timeoutMs: 30_000 },
 } as const satisfies Record<string, ModelConfig>;
 ```
 
@@ -337,18 +352,24 @@ Idempotency is keyed by `(meetingId, stepName)`. The first thing a task does aft
 
 ```ts
 export const transcribeMeetingTask = task({
-  id: 'meeting.transcribe',
-  retry: { maxAttempts: 5, factor: 2, minTimeoutInMs: 1_000, maxTimeoutInMs: 60_000, randomize: true },
+  id: "meeting.transcribe",
+  retry: {
+    maxAttempts: 5,
+    factor: 2,
+    minTimeoutInMs: 1_000,
+    maxTimeoutInMs: 60_000,
+    randomize: true,
+  },
   run: async (raw, ctx) => {
     const input = TranscribeInputSchema.parse(raw);
     const idempotencyKey = `${input.meetingId}:transcribe`;
     const cached = await jobRuns.findSucceeded(idempotencyKey);
     if (cached) return cached.output;
 
-    await emitProgress(input.meetingId, { step: 'transcribe', state: 'running' });
+    await emitProgress(input.meetingId, { step: "transcribe", state: "running" });
     const output = await transcriptionService.run(input);
     await jobRuns.markSucceeded(idempotencyKey, output);
-    await emitProgress(input.meetingId, { step: 'transcribe', state: 'done' });
+    await emitProgress(input.meetingId, { step: "transcribe", state: "done" });
     return output;
   },
 });
@@ -364,12 +385,12 @@ One Zod schema per concept, defined once in `packages/schemas`, exported alongsi
 
 ```ts
 export const ActionItemSchema = z.object({
-  id: z.string().uuid().brand<'ActionItemId'>(),
+  id: z.string().uuid().brand<"ActionItemId">(),
   meetingId: MeetingIdSchema,
   ownerId: UserIdSchema.optional(),
   title: z.string().min(3).max(280),
   dueDate: z.coerce.date().optional(),
-  status: z.enum(['open', 'in_progress', 'done', 'cancelled']),
+  status: z.enum(["open", "in_progress", "done", "cancelled"]),
   citations: z.array(SegmentCitationSchema).min(1),
 });
 export type ActionItem = z.infer<typeof ActionItemSchema>;
@@ -382,7 +403,7 @@ Cross-field rules use `.refine`:
 ```ts
 export const CreateActionItemSchema = ActionItemSchema.omit({ id: true }).refine(
   (v) => !v.dueDate || v.dueDate > new Date(),
-  { message: 'dueDate must be in the future', path: ['dueDate'] },
+  { message: "dueDate must be in the future", path: ["dueDate"] },
 );
 ```
 
@@ -400,7 +421,13 @@ export class AppError extends Error {
   readonly httpStatus?: number;
   readonly correlationId: string;
   readonly fields?: Record<string, string>;
-  constructor(args: { code: string; message: string; httpStatus?: number; cause?: unknown; fields?: Record<string, string> }) {
+  constructor(args: {
+    code: string;
+    message: string;
+    httpStatus?: number;
+    cause?: unknown;
+    fields?: Record<string, string>;
+  }) {
     super(args.message, { cause: args.cause });
     this.code = args.code;
     this.httpStatus = args.httpStatus;
@@ -411,15 +438,34 @@ export class AppError extends Error {
 
 export class ValidationError extends AppError {
   constructor(zodError: z.ZodError) {
-    super({ code: 'validation_error', message: 'Invalid input', httpStatus: 400, fields: zodErrorToFields(zodError) });
+    super({
+      code: "validation_error",
+      message: "Invalid input",
+      httpStatus: 400,
+      fields: zodErrorToFields(zodError),
+    });
   }
 }
-export class NotFoundError extends AppError { constructor(what: string) { super({ code: 'not_found', message: `${what} not found`, httpStatus: 404 }); } }
-export class ForbiddenError extends AppError { /* 403 */ }
-export class ConflictError extends AppError { /* 409 */ }
-export class RateLimitError extends AppError { /* 429 */ }
-export class AIError extends AppError { /* 502 from upstream model */ }
-export class ExternalServiceError extends AppError { /* 502/504 */ }
+export class NotFoundError extends AppError {
+  constructor(what: string) {
+    super({ code: "not_found", message: `${what} not found`, httpStatus: 404 });
+  }
+}
+export class ForbiddenError extends AppError {
+  /* 403 */
+}
+export class ConflictError extends AppError {
+  /* 409 */
+}
+export class RateLimitError extends AppError {
+  /* 429 */
+}
+export class AIError extends AppError {
+  /* 502 from upstream model */
+}
+export class ExternalServiceError extends AppError {
+  /* 502/504 */
+}
 ```
 
 Domain functions throw. Boundaries catch, log with structured fields, and produce the user-facing shape. Swallowing an error is never acceptable: `catch (e) {}` is a lint error. Every error includes the `correlationId` that flows through the request context.
@@ -431,8 +477,8 @@ Domain functions throw. Boundaries catch, log with structured fields, and produc
 Single logger import everywhere:
 
 ```ts
-import { logger } from '@/lib/logger';
-logger.info({ meetingId, durationMs }, 'meeting.transcribed');
+import { logger } from "@/lib/logger";
+logger.info({ meetingId, durationMs }, "meeting.transcribed");
 ```
 
 The logger is Pino, structured JSON, no pretty-printing in production. Required fields on every log: `level`, `msg`, `service`, `correlationId`, plus contextual `route`, `orgId`, `userId`, `meetingId` where available.
@@ -444,7 +490,12 @@ Spans wrap domain operations:
 ```ts
 export function withSpan<T>(name: string, fn: () => Promise<T>): Promise<T> {
   const span = tracer.startSpan(name);
-  return fn().catch((err) => { span.recordException(err); throw err; }).finally(() => span.end());
+  return fn()
+    .catch((err) => {
+      span.recordException(err);
+      throw err;
+    })
+    .finally(() => span.end());
 }
 ```
 
@@ -503,17 +554,17 @@ Coverage minimums (lines, enforced in CI): 80% for `packages/db`, `packages/ai`,
 No `it.skip` or `describe.skip` in main. Flaky tests get a `flaky:` label, an owner, and a seven-day SLO to fix or delete.
 
 ```ts
-import { describe, it, expect } from 'vitest';
-import { CreateActionItemSchema } from './action-items';
+import { describe, it, expect } from "vitest";
+import { CreateActionItemSchema } from "./action-items";
 
-describe('CreateActionItemSchema', () => {
-  it('rejects past due dates', () => {
+describe("CreateActionItemSchema", () => {
+  it("rejects past due dates", () => {
     const result = CreateActionItemSchema.safeParse({
-      meetingId: '00000000-0000-0000-0000-000000000001',
-      title: 'Send notes',
-      dueDate: new Date('2020-01-01'),
-      status: 'open',
-      citations: [{ segmentId: 's1', startMs: 0, endMs: 1000 }],
+      meetingId: "00000000-0000-0000-0000-000000000001",
+      title: "Send notes",
+      dueDate: new Date("2020-01-01"),
+      status: "open",
+      citations: [{ segmentId: "s1", startMs: 0, endMs: 1000 }],
     });
     expect(result.success).toBe(false);
   });
@@ -571,7 +622,11 @@ Comment only when WHY is non-obvious: a regulatory constraint, a perf workaround
 // upstream bug https://example.com/google-genai/issues/1234.
 // Treat empty candidates as a retryable AIError.
 if (response.candidates?.length === 0) {
-  throw new AIError({ code: 'gemini_empty_candidates', message: 'No candidates returned', httpStatus: 502 });
+  throw new AIError({
+    code: "gemini_empty_candidates",
+    message: "No candidates returned",
+    httpStatus: 502,
+  });
 }
 ```
 
@@ -609,7 +664,7 @@ Architectural decisions affecting more than one package, or reversing an earlier
 Before:
 
 ```ts
-'use server';
+"use server";
 export async function archiveMeeting(input: { meetingId: string }) {
   await db.update(meetings).set({ archivedAt: new Date() }).where(eq(meetings.id, input.meetingId));
   return { ok: true };
@@ -619,11 +674,11 @@ export async function archiveMeeting(input: { meetingId: string }) {
 After:
 
 ```ts
-'use server';
-import 'server-only';
+"use server";
+import "server-only";
 
 export async function archiveMeeting(input: unknown): Promise<ActionResult<{ id: MeetingId }>> {
-  return withSpan('action.archiveMeeting', async () => {
+  return withSpan("action.archiveMeeting", async () => {
     const { meetingId } = ArchiveMeetingSchema.parse(input);
     const { orgId } = await assertOrg();
     try {
@@ -660,16 +715,16 @@ Before:
 
 ```ts
 // app/server/meetings/summarize.ts
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI } from "@google/genai";
 const genai = new GoogleGenAI({ apiKey: process.env.GEMINI_KEY! });
-const r = await genai.models.generateContent({ model: 'gemini-2.5-pro', contents: prompt });
+const r = await genai.models.generateContent({ model: "gemini-2.5-pro", contents: prompt });
 ```
 
 After:
 
 ```ts
 // app/server/meetings/summarize.ts
-import { ai } from '@insightloop/ai';
+import { ai } from "@insightloop/ai";
 
 const summary = await ai.summarizeMeeting({ transcript, participants, orgId, meetingId });
 ```
@@ -681,12 +736,22 @@ The `ai` facade handles retries, fallbacks, structured output parsing, telemetry
 Before:
 
 ```tsx
-'use client';
+"use client";
 export function MeetingList() {
   const [data, setData] = useState<Meeting[] | null>(null);
-  useEffect(() => { fetch('/api/meetings').then((r) => r.json()).then(setData); }, []);
+  useEffect(() => {
+    fetch("/api/meetings")
+      .then((r) => r.json())
+      .then(setData);
+  }, []);
   if (!data) return <Spinner />;
-  return <ul>{data.map((m) => <li key={m.id}>{m.title}</li>)}</ul>;
+  return (
+    <ul>
+      {data.map((m) => (
+        <li key={m.id}>{m.title}</li>
+      ))}
+    </ul>
+  );
 }
 ```
 
@@ -694,11 +759,17 @@ After:
 
 ```tsx
 // Server Component
-import { listMeetings } from '@/server/meetings/queries';
+import { listMeetings } from "@/server/meetings/queries";
 
 export async function MeetingList({ orgId }: { orgId: OrgId }) {
   const meetings = await listMeetings(orgId);
-  return <ul>{meetings.map((m) => <li key={m.id}>{m.title}</li>)}</ul>;
+  return (
+    <ul>
+      {meetings.map((m) => (
+        <li key={m.id}>{m.title}</li>
+      ))}
+    </ul>
+  );
 }
 ```
 
@@ -746,15 +817,15 @@ The Playwright suite includes axe-core scans on every primary route; new violati
 All user-facing strings flow through `next-intl`. String literals in JSX are a lint error.
 
 ```tsx
-'use client';
-import { useTranslations } from 'next-intl';
+"use client";
+import { useTranslations } from "next-intl";
 
 export function MeetingHeader({ title }: { title: string }) {
-  const t = useTranslations('meeting.header');
+  const t = useTranslations("meeting.header");
   return (
     <header>
       <h1>{title}</h1>
-      <p>{t('createdAt', { date: meeting.createdAt })}</p>
+      <p>{t("createdAt", { date: meeting.createdAt })}</p>
     </header>
   );
 }

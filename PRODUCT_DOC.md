@@ -32,13 +32,13 @@ InsightLoop is built on the inverted premise: the transcript is feedstock, the m
 
 **Positioning.** InsightLoop is not a notetaker. It is a **meeting memory system**.
 
-| Competitor              | Primary positioning              | Where they stop                         | Where InsightLoop continues                                                |
-| ----------------------- | -------------------------------- | --------------------------------------- | -------------------------------------------------------------------------- |
-| Otter.ai                | Live transcription + summary     | Per-meeting notes                       | Cross-meeting memory, change detection, structured entities                |
-| Fireflies.ai            | Searchable transcripts + CRM     | CRM sync of bullets                     | First-class Decision/Action/Change graph with citations                    |
-| Granola                 | Notepad augmented by AI          | Personal note assist                    | Org-wide shared memory with RBAC and roll-ups                              |
-| Fathom                  | Sales call recorder              | Vertical-specific call summaries        | Domain-agnostic; covers research, education, and operations                |
-| MS Teams Copilot / Zoom | Native vendor summaries          | Per-meeting recap inside their silo     | Vendor-neutral, portable memory across Zoom, Meet, Teams, and uploads      |
+| Competitor              | Primary positioning          | Where they stop                     | Where InsightLoop continues                                           |
+| ----------------------- | ---------------------------- | ----------------------------------- | --------------------------------------------------------------------- |
+| Otter.ai                | Live transcription + summary | Per-meeting notes                   | Cross-meeting memory, change detection, structured entities           |
+| Fireflies.ai            | Searchable transcripts + CRM | CRM sync of bullets                 | First-class Decision/Action/Change graph with citations               |
+| Granola                 | Notepad augmented by AI      | Personal note assist                | Org-wide shared memory with RBAC and roll-ups                         |
+| Fathom                  | Sales call recorder          | Vertical-specific call summaries    | Domain-agnostic; covers research, education, and operations           |
+| MS Teams Copilot / Zoom | Native vendor summaries      | Per-meeting recap inside their silo | Vendor-neutral, portable memory across Zoom, Meet, Teams, and uploads |
 
 The three pillars that no incumbent owns simultaneously:
 
@@ -53,24 +53,28 @@ The three pillars that no incumbent owns simultaneously:
 InsightLoop targets four primary personas at launch. They share a common pain (meetings produce knowledge that evaporates) but have meaningfully different jobs-to-be-done.
 
 ### Persona 1 — Priya, the Project Lead
+
 - **Role:** Engineering manager, 8-person team, 18 hours of meetings/week.
 - **Job:** Track decisions across sprint planning, retros, and architecture reviews. Spot when a decision drifts.
 - **Pain:** "We agreed something three weeks ago, but now half the team remembers it differently."
 - **InsightLoop value:** Decision timeline view + change-detection alerts in Slack.
 
 ### Persona 2 — Dr. Mahmoud, the Research Supervisor
+
 - **Role:** PI of a research lab, 6 PhD students, weekly 1:1s + group meetings.
 - **Job:** Remember each student's progress and prior commitments across long-running projects.
 - **Pain:** "I cannot hold six parallel research threads in my head."
 - **InsightLoop value:** Per-student topic timelines, action item carry-over, citation back to recorded discussion.
 
 ### Persona 3 — Sara, the Seminar / Program Staff
+
 - **Role:** Operations lead for a fellowship program with weekly seminars.
 - **Job:** Produce attendee-facing recaps, capture Q&A, and extract themes across a 12-week cohort.
 - **Pain:** Manual recap-writing consumes 4 hours per session.
 - **InsightLoop value:** Auto-generated, brand-tunable recaps; cohort-level theme analysis.
 
 ### Persona 4 — Adel, the Student / Intern
+
 - **Role:** First-year analyst or graduate student, expected to "catch up."
 - **Job:** Onboard into a team or lab whose context lives in 200 hours of past meetings.
 - **Pain:** No way to ask "what was decided about X before I joined?"
@@ -112,24 +116,31 @@ Seven principles guide every product and engineering decision. When tradeoffs ar
 The journey below walks a new user from zero to a queryable meeting one week later.
 
 ### Step 1 — Onboarding
+
 The user signs up via Clerk (email, Google, or SAML/SSO via WorkOS for enterprise). On first login they are guided through three setup steps: (a) create or join an Organization, (b) connect optional calendar / video sources (Zoom, Google Meet, Teams), (c) configure default privacy posture (private / team / org-wide).
 
 ### Step 2 — Capture or upload
+
 The user either (a) connects a calendar so the InsightLoop bot auto-joins meetings, or (b) drags a recording (mp4, mp3, m4a, wav, or .txt transcript) into the upload panel. Files stream directly to Cloudflare R2 via a presigned URL; the client never proxies bytes through the Next.js server. A `Meeting` row is created in Neon Postgres with `status = 'queued'`.
 
 ### Step 3 — Processing
+
 A Trigger.dev job is fired. Stages run sequentially with internal parallelism (see Section 11). The user sees a live progress UI streamed via Server-Sent Events: `uploaded → transcribing → diarizing → extracting → embedding → ready`. First insights (a partial summary and detected action items) typically appear within 90 seconds; full processing of a 60-minute meeting completes in under 5 minutes p50.
 
 ### Step 4 — Review
+
 The user lands on the Meeting Detail page: synchronized transcript + video player, speaker chips, a structured panel with Decisions, Action Items, Highlights, and Topics. Each extracted entity is clickable and seeks the player to the source moment. The user can edit, accept, reject, or merge entities. Edits are versioned.
 
 ### Step 5 — Distribute
+
 A one-click recap is generated in the org's tone (configurable in settings). The user can share via a signed public link, post to a Slack channel, email attendees, or push action items to Linear/Jira/Notion.
 
 ### Step 6 — Ask (next week, or next quarter)
+
 The user opens the chat panel and asks: "What did we decide about the database migration, and what's still open?" The Vercel AI SDK streams a response built from a RAG pipeline over pgvector embeddings, with inline citations. Each citation is a deep-link to the originating meeting at the relevant timestamp.
 
 ### Step 7 — Integrate
+
 Action items synced to Linear update their status back to InsightLoop via webhook. Decisions can be pinned to a Notion page. The org's institutional memory compounds.
 
 ---
@@ -253,16 +264,16 @@ flowchart TD
   H --> I[Ready]
 ```
 
-| # | Stage                          | Model / Service                                    | Fallback                                | p50 latency (60-min meeting) |
-| - | ------------------------------ | -------------------------------------------------- | --------------------------------------- | ---------------------------- |
-| 1 | Upload                         | Direct-to-R2 presigned PUT                         | Multipart resume                        | ~15 s (client upload)        |
-| 2 | Preflight                      | ffmpeg (audio extract, normalize, chunk)           | Skip on transcript-only                 | ~8 s                         |
-| 3 | Transcription                  | Deepgram Nova-3                                    | AssemblyAI Universal-2                  | ~45 s                        |
-| 4 | Diarization & Speaker ID       | Deepgram diarization + pgvector voice match        | Heuristic turn-taking                   | ~10 s                        |
-| 5 | Segmentation & Topic Detection | Gemini 2.5 Flash-Lite                              | Rule-based on pauses                    | ~12 s                        |
-| 6 | Structured Extraction          | Gemini 2.5 Pro (structured output mode)            | Gemini 2.5 Flash with retry             | ~35 s                        |
-| 7 | Embedding & Indexing           | `gemini-embedding-001` via Batch API               | On-demand sync embedding                | ~20 s (batch amortized)      |
-| 8 | Change Detection & Recap       | Gemini 2.5 Flash + Topic-scoped retrieval          | Skip change detection on first meeting  | ~25 s                        |
+| #   | Stage                          | Model / Service                             | Fallback                               | p50 latency (60-min meeting) |
+| --- | ------------------------------ | ------------------------------------------- | -------------------------------------- | ---------------------------- |
+| 1   | Upload                         | Direct-to-R2 presigned PUT                  | Multipart resume                       | ~15 s (client upload)        |
+| 2   | Preflight                      | ffmpeg (audio extract, normalize, chunk)    | Skip on transcript-only                | ~8 s                         |
+| 3   | Transcription                  | Deepgram Nova-3                             | AssemblyAI Universal-2                 | ~45 s                        |
+| 4   | Diarization & Speaker ID       | Deepgram diarization + pgvector voice match | Heuristic turn-taking                  | ~10 s                        |
+| 5   | Segmentation & Topic Detection | Gemini 2.5 Flash-Lite                       | Rule-based on pauses                   | ~12 s                        |
+| 6   | Structured Extraction          | Gemini 2.5 Pro (structured output mode)     | Gemini 2.5 Flash with retry            | ~35 s                        |
+| 7   | Embedding & Indexing           | `gemini-embedding-001` via Batch API        | On-demand sync embedding               | ~20 s (batch amortized)      |
+| 8   | Change Detection & Recap       | Gemini 2.5 Flash + Topic-scoped retrieval   | Skip change detection on first meeting | ~25 s                        |
 
 Total p50 ≈ 170 s for a 60-minute meeting. p95 is bounded at 300 s by aggressive chunking and parallelism across stages 5–8.
 
@@ -272,17 +283,17 @@ Total p50 ≈ 170 s for a 60-minute meeting. p95 is bounded at 300 s by aggressi
 
 ## 12. AI features summary
 
-| Feature                | Primary model            | Why this model                              | Cost optimization                                        |
-| ---------------------- | ------------------------ | ------------------------------------------- | -------------------------------------------------------- |
-| Transcription          | Deepgram Nova-3          | Best accuracy / latency / $ for English     | AssemblyAI Universal-2 fallback for non-English          |
-| Topic segmentation     | Gemini 2.5 Flash-Lite    | Cheapest viable model for structured tags   | Cached by content hash                                   |
-| Decision extraction    | Gemini 2.5 Pro           | Reasoning + structured-output reliability   | Only Pro for Decisions; Flash for everything else        |
-| Action item extraction | Gemini 2.5 Pro           | Assignee + due-date reasoning               | Schema-constrained output reduces re-tries               |
-| Summarization / recap  | Gemini 2.5 Flash         | Quality is sufficient at 1/10th cost of Pro | Prompt-caching of org style guide                        |
-| Embeddings             | `gemini-embedding-001`   | 3072-dim, multilingual, MRL truncatable     | Batch API for 50% discount; truncate to 1024 for storage |
-| RAG chat               | Gemini 2.5 Flash         | Streaming latency under 800 ms p50          | Prompt cache for system prompt + RBAC scope              |
-| Live meeting Q&A       | Gemini Live API          | Bidirectional audio streaming               | Session-scoped, no persistence by default                |
-| Change detection       | Gemini 2.5 Flash         | Two-document diff reasoning                 | Triggered only when Topic match score > 0.82             |
+| Feature                | Primary model          | Why this model                              | Cost optimization                                        |
+| ---------------------- | ---------------------- | ------------------------------------------- | -------------------------------------------------------- |
+| Transcription          | Deepgram Nova-3        | Best accuracy / latency / $ for English     | AssemblyAI Universal-2 fallback for non-English          |
+| Topic segmentation     | Gemini 2.5 Flash-Lite  | Cheapest viable model for structured tags   | Cached by content hash                                   |
+| Decision extraction    | Gemini 2.5 Pro         | Reasoning + structured-output reliability   | Only Pro for Decisions; Flash for everything else        |
+| Action item extraction | Gemini 2.5 Pro         | Assignee + due-date reasoning               | Schema-constrained output reduces re-tries               |
+| Summarization / recap  | Gemini 2.5 Flash       | Quality is sufficient at 1/10th cost of Pro | Prompt-caching of org style guide                        |
+| Embeddings             | `gemini-embedding-001` | 3072-dim, multilingual, MRL truncatable     | Batch API for 50% discount; truncate to 1024 for storage |
+| RAG chat               | Gemini 2.5 Flash       | Streaming latency under 800 ms p50          | Prompt cache for system prompt + RBAC scope              |
+| Live meeting Q&A       | Gemini Live API        | Bidirectional audio streaming               | Session-scoped, no persistence by default                |
+| Change detection       | Gemini 2.5 Flash       | Two-document diff reasoning                 | Triggered only when Topic match score > 0.82             |
 
 ---
 
@@ -324,12 +335,12 @@ Tracked metrics: action-item F1, decision precision/recall, citation accuracy (%
 
 > Placeholder — final pricing to be set by product/GTM.
 
-| Tier        | Price                | Limits                                              | Notable features                                    |
-| ----------- | -------------------- | --------------------------------------------------- | --------------------------------------------------- |
-| Free        | $0                   | 3 meetings/mo, 60 min/meeting, 14-day retention     | Core extraction, single-user, no integrations       |
-| Pro         | $X / user / month    | Unlimited meetings, 4 hr/meeting, 365-day retention | RAG chat, integrations, recap branding              |
-| Team        | $Y / user / month    | Pro + speaker registry, change detection, analytics | Shared workspaces, Slack/Linear/Jira/Notion sync    |
-| Enterprise  | Custom               | Team + SAML, SCIM, BYOK, BAA, HIPAA isolation       | Audit logs, custom retention, dedicated region      |
+| Tier       | Price             | Limits                                              | Notable features                                 |
+| ---------- | ----------------- | --------------------------------------------------- | ------------------------------------------------ |
+| Free       | $0                | 3 meetings/mo, 60 min/meeting, 14-day retention     | Core extraction, single-user, no integrations    |
+| Pro        | $X / user / month | Unlimited meetings, 4 hr/meeting, 365-day retention | RAG chat, integrations, recap branding           |
+| Team       | $Y / user / month | Pro + speaker registry, change detection, analytics | Shared workspaces, Slack/Linear/Jira/Notion sync |
+| Enterprise | Custom            | Team + SAML, SCIM, BYOK, BAA, HIPAA isolation       | Audit logs, custom retention, dedicated region   |
 
 ---
 
@@ -350,16 +361,16 @@ Secondary metrics: action-item completion rate (synced to Linear/Jira), decision
 
 ## 17. Risks & mitigations
 
-| Risk                                           | Likelihood | Impact | Mitigation                                                                                          |
-| ---------------------------------------------- | ---------- | ------ | --------------------------------------------------------------------------------------------------- |
-| LLM hallucination in Decisions / Action Items  | High       | High   | Mandatory citation; schema-constrained output; eval gate before prompt changes ship to prod         |
-| Provider rate limits (Gemini, Deepgram)        | Medium     | High   | Multi-region quotas; Batch API for non-urgent embeddings; AssemblyAI fallback for STT               |
-| Vendor lock-in to Gemini                       | Medium     | Medium | Model interface abstracted behind internal `LLMClient`; quarterly bake-off vs OpenAI and Anthropic   |
-| PII liability                                  | Medium     | High   | Default-on redaction; per-Org reveal keys; SOC 2 / GDPR / HIPAA postures                            |
-| Long-meeting timeouts (4+ hours)               | Medium     | Medium | Chunked transcription; map-reduce extraction; Batch API for embeddings; warn user above 3 hours    |
-| Multi-language and code-switching quality      | High       | Medium | AssemblyAI Universal-2 fallback for non-English; per-language eval slices; explicit language hints |
-| Cost overruns on Gemini 2.5 Pro                | Medium     | Medium | Pro used only for Decisions / Action Items; prompt caching; monthly budget alarms per Org          |
-| Calendar bot UX (auto-join social friction)    | Medium     | Medium | Explicit attendee notice; opt-out per meeting; org-wide policy controls                            |
+| Risk                                          | Likelihood | Impact | Mitigation                                                                                         |
+| --------------------------------------------- | ---------- | ------ | -------------------------------------------------------------------------------------------------- |
+| LLM hallucination in Decisions / Action Items | High       | High   | Mandatory citation; schema-constrained output; eval gate before prompt changes ship to prod        |
+| Provider rate limits (Gemini, Deepgram)       | Medium     | High   | Multi-region quotas; Batch API for non-urgent embeddings; AssemblyAI fallback for STT              |
+| Vendor lock-in to Gemini                      | Medium     | Medium | Model interface abstracted behind internal `LLMClient`; quarterly bake-off vs OpenAI and Anthropic |
+| PII liability                                 | Medium     | High   | Default-on redaction; per-Org reveal keys; SOC 2 / GDPR / HIPAA postures                           |
+| Long-meeting timeouts (4+ hours)              | Medium     | Medium | Chunked transcription; map-reduce extraction; Batch API for embeddings; warn user above 3 hours    |
+| Multi-language and code-switching quality     | High       | Medium | AssemblyAI Universal-2 fallback for non-English; per-language eval slices; explicit language hints |
+| Cost overruns on Gemini 2.5 Pro               | Medium     | Medium | Pro used only for Decisions / Action Items; prompt caching; monthly budget alarms per Org          |
+| Calendar bot UX (auto-join social friction)   | Medium     | Medium | Explicit attendee notice; opt-out per meeting; org-wide policy controls                            |
 
 ---
 

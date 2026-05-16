@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { Send, Mic } from 'lucide-react';
+import { useState } from "react";
+import { Send, Mic } from "lucide-react";
 
 interface ChatBarProps {
   onSend?: (message: string) => void;
@@ -9,12 +9,12 @@ interface ChatBarProps {
 }
 
 export function ChatBar({ onSend, onVoice }: ChatBarProps) {
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState("");
 
   const handleSend = () => {
     if (!message.trim()) return;
     onSend?.(message.trim());
-    setMessage('');
+    setMessage("");
   };
 
   return (
@@ -24,7 +24,7 @@ export function ChatBar({ onSend, onVoice }: ChatBarProps) {
           type="text"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+          onKeyDown={(e) => e.key === "Enter" && handleSend()}
           placeholder="Ask anything about your meetings..."
           className="h-[72px] w-[838px] rounded-[19px] bg-[#999] px-6 text-lg text-white placeholder:text-white/60 outline-none"
         />

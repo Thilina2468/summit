@@ -21,11 +21,11 @@ CLAUDE.md asks for an explicit decision before any framework lands.
 
 Three pieces, glued together by Docker Compose and a Makefile.
 
-| Folder      | Stack                                | Role                                        |
-| ----------- | ------------------------------------ | ------------------------------------------- |
-| `web/`      | Vite + React 19 + TypeScript + Tailwind | Frontend. Same code runs in browser and in Tauri. |
-| `api/`      | Python 3.12 + FastAPI + uvicorn      | Local backend. Talks to transcription/LLM providers. Runs in Docker for parity. |
-| `desktop/`  | Tauri 2 (Rust)                       | Thin native shell. Loads `web/dist`. Adds always-on-top overlay window + native APIs. |
+| Folder     | Stack                                   | Role                                                                                  |
+| ---------- | --------------------------------------- | ------------------------------------------------------------------------------------- |
+| `web/`     | Vite + React 19 + TypeScript + Tailwind | Frontend. Same code runs in browser and in Tauri.                                     |
+| `api/`     | Python 3.12 + FastAPI + uvicorn         | Local backend. Talks to transcription/LLM providers. Runs in Docker for parity.       |
+| `desktop/` | Tauri 2 (Rust)                          | Thin native shell. Loads `web/dist`. Adds always-on-top overlay window + native APIs. |
 
 Orchestration:
 

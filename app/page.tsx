@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 /**
  * Full Claude Design prototype served as the main app.
@@ -14,12 +14,12 @@ export default function SummitApp() {
     <iframe
       src="/prototype/Summit.html"
       style={{
-        position: 'fixed',
+        position: "fixed",
         inset: 0,
-        width: '100%',
-        height: '100%',
-        border: 'none',
-        background: '#0a0a0b',
+        width: "100%",
+        height: "100%",
+        border: "none",
+        background: "#0a0a0b",
       }}
       title="Summit"
       allow="microphone; camera"

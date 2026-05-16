@@ -5,12 +5,12 @@ import math
 import time
 
 from fastapi import APIRouter, Depends
-from sqlmodel import select, text
+from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.ai import get_ai_provider
 from app.db.engine import get_session
-from app.db.models import TranscriptSegment, Meeting
+from app.db.models import Meeting, TranscriptSegment
 
 router = APIRouter(tags=["search"])
 
@@ -18,7 +18,7 @@ router = APIRouter(tags=["search"])
 def _cosine(a: list[float], b: list[float]) -> float:
     if len(a) != len(b) or not a:
         return 0.0
-    dot = sum(x * y for x, y in zip(a, b))
+    dot = sum(x * y for x, y in zip(a, b, strict=False))
     na = math.sqrt(sum(x * x for x in a))
     nb = math.sqrt(sum(x * x for x in b))
     return dot / (na * nb) if na * nb > 0 else 0.0
@@ -32,11 +32,11 @@ async def search(
     session: AsyncSession = Depends(get_session),
 ) -> dict:
     start = time.time()
-    print(f"\n[SEARCH] SEARCH — project: {project_id[:16]}… | q: \"{q}\"")
+    print(f'\n[SEARCH] SEARCH — project: {project_id[:16]}… | q: "{q}"')
 
     # Get all segments for this project
     meeting_ids_stmt = select(Meeting.id).where(Meeting.project_id == project_id)
-    meeting_ids = [m for m in (await session.exec(meeting_ids_stmt)).all()]
+    meeting_ids = list((await session.exec(meeting_ids_stmt)).all())
 
     if not meeting_ids:
         return {"results": []}
@@ -79,15 +79,17 @@ async def search(
     for sid, score in ranked:
         s = seg_map.get(sid)
         if s:
-            results.append({
-                "id": s.id,
-                "meeting_id": s.meeting_id,
-                "start_ms": s.start_ms,
-                "end_ms": s.end_ms,
-                "speaker": s.speaker,
-                "text": s.text,
-                "score": score,
-            })
+            results.append(
+                {
+                    "id": s.id,
+                    "meeting_id": s.meeting_id,
+                    "start_ms": s.start_ms,
+                    "end_ms": s.end_ms,
+                    "speaker": s.speaker,
+                    "text": s.text,
+                    "score": score,
+                }
+            )
 
     ms = int((time.time() - start) * 1000)
     print(f"   [OK] {len(results)} results in {ms}ms")

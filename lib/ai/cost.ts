@@ -1,6 +1,6 @@
-import { db } from '@/db/client';
-import { aiCalls } from '@/db/schema/ai-calls';
-import { aiCallId } from '@/lib/ids';
+import { db } from "@/db/client";
+import { aiCalls } from "@/db/schema/ai-calls";
+import { aiCallId } from "@/lib/ids";
 
 export async function recordAICall(data: {
   feature: string;

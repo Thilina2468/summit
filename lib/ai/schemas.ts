@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 export const CitationSchema = z.object({
   segmentId: z.string(),
@@ -36,7 +36,7 @@ export const ActionItemSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullable()
     .optional(),
-  priority: z.enum(['low', 'medium', 'high', 'urgent']),
+  priority: z.enum(["low", "medium", "high", "urgent"]),
   evidence: z.object({
     quote: z.string(),
     segmentId: z.string(),
@@ -67,11 +67,11 @@ export const BlockerSchema = z.object({
 
 export const ChangeSchema = z.object({
   kind: z.enum([
-    'new_decision',
-    'modified_decision',
-    'reversed_decision',
-    'resolved_blocker',
-    'repeated_issue',
+    "new_decision",
+    "modified_decision",
+    "reversed_decision",
+    "resolved_blocker",
+    "repeated_issue",
   ]),
   entityType: z.string(),
   entityId: z.string(),

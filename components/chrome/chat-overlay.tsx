@@ -1,12 +1,12 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface ChatMessage {
   id: string;
-  role: 'user' | 'assistant';
+  role: "user" | "assistant";
   content: string;
 }
 
@@ -54,8 +54,8 @@ export function ChatOverlay({ messages = [], isOpen = false, onToggle }: ChatOve
               <div
                 key={msg.id}
                 className={cn(
-                  'max-w-[453px] rounded-[11px] bg-[#d9d9d9] px-4 py-2',
-                  msg.role === 'user' ? 'self-start' : 'self-end',
+                  "max-w-[453px] rounded-[11px] bg-[#d9d9d9] px-4 py-2",
+                  msg.role === "user" ? "self-start" : "self-end",
                 )}
               >
                 <p className="text-sm text-black">{msg.content}</p>

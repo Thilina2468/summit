@@ -31,7 +31,7 @@ export interface ExtractedActionItem {
   title: string;
   ownerSpeaker?: string;
   dueDate?: string;
-  priority: 'low' | 'medium' | 'high' | 'urgent';
+  priority: "low" | "medium" | "high" | "urgent";
   evidence: { quote: string; segmentId: string; startMs: number };
   confidence: number;
 }
@@ -58,11 +58,11 @@ export interface ExtractedBlocker {
 
 export interface DetectedChange {
   kind:
-    | 'new_decision'
-    | 'modified_decision'
-    | 'reversed_decision'
-    | 'resolved_blocker'
-    | 'repeated_issue';
+    | "new_decision"
+    | "modified_decision"
+    | "reversed_decision"
+    | "resolved_blocker"
+    | "repeated_issue";
   entityType: string;
   entityId: string;
   description: string;
@@ -78,7 +78,7 @@ export interface MeetingEntities {
 }
 
 export interface ChatMessage {
-  role: 'user' | 'assistant' | 'system';
+  role: "user" | "assistant" | "system";
   content: string;
 }
 
@@ -99,29 +99,19 @@ export interface AIProvider {
   classifyTopics(segments: TranscriptSegment[]): Promise<string[]>;
   summarize(
     segments: TranscriptSegment[],
-    flavor: 'short' | 'detailed' | 'bullet' | 'executive',
+    flavor: "short" | "detailed" | "bullet" | "executive",
   ): Promise<string>;
 
   // --- Track ---
-  detectChanges(
-    current: MeetingEntities,
-    prior: MeetingEntities[],
-  ): Promise<DetectedChange[]>;
+  detectChanges(current: MeetingEntities, prior: MeetingEntities[]): Promise<DetectedChange[]>;
   detectBlockers(
     segments: TranscriptSegment[],
     existingBlockers: Array<{ id: string; description: string }>,
   ): Promise<ExtractedBlocker[]>;
-  updateMaster(
-    oldMaster: string,
-    newEntities: MeetingEntities,
-    context: string[],
-  ): Promise<string>;
+  updateMaster(oldMaster: string, newEntities: MeetingEntities, context: string[]): Promise<string>;
 
   // --- Retrieve ---
   embed(texts: string[]): Promise<number[][]>;
   chat(messages: ChatMessage[], context: string[]): ReadableStream<string>;
-  generateRecap(
-    entities: MeetingEntities,
-    tone?: string,
-  ): Promise<string>;
+  generateRecap(entities: MeetingEntities, tone?: string): Promise<string>;
 }

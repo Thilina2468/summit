@@ -8,14 +8,14 @@
 
 ### 1.1 Goals
 
-| # | Goal | Definition of done |
-|---|---|---|
-| G1 | Convert any meeting recording (video / audio / pre-existing transcript / live stream) into structured organizational memory. | A 60-minute meeting produces a transcript, three summary flavors, action items, decisions, topics, and embeddings in <= 10 min p95. |
-| G2 | Provide a searchable, citable AI chatbot over the entire meeting history of a tenant. | Hybrid search returns top-5 chunks in <= 800 ms p95; first chat token in <= 2 s p95. |
-| G3 | Detect *change across meetings* (new decisions, reversed decisions, repeated blockers, dropped ideas). | Change records are produced for every meeting that follows another meeting sharing >= 1 topic. |
-| G4 | Be safe to operate as multi-tenant SaaS for regulated mid-market customers. | Postgres Row-Level Security on every table; SAML/SCIM via WorkOS; SOC 2 friendly audit log. |
-| G5 | Be cheap and fast enough to ship. | Median cost per meeting hour <= $0.45 of inference; p95 processing <= 10 min. |
-| G6 | Be model-agnostic at the boundary, Gemini-first inside. | A `geminiClient` wrapper with fallback policy; no Gemini API types leak above the wrapper. |
+| #   | Goal                                                                                                                         | Definition of done                                                                                                                  |
+| --- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| G1  | Convert any meeting recording (video / audio / pre-existing transcript / live stream) into structured organizational memory. | A 60-minute meeting produces a transcript, three summary flavors, action items, decisions, topics, and embeddings in <= 10 min p95. |
+| G2  | Provide a searchable, citable AI chatbot over the entire meeting history of a tenant.                                        | Hybrid search returns top-5 chunks in <= 800 ms p95; first chat token in <= 2 s p95.                                                |
+| G3  | Detect _change across meetings_ (new decisions, reversed decisions, repeated blockers, dropped ideas).                       | Change records are produced for every meeting that follows another meeting sharing >= 1 topic.                                      |
+| G4  | Be safe to operate as multi-tenant SaaS for regulated mid-market customers.                                                  | Postgres Row-Level Security on every table; SAML/SCIM via WorkOS; SOC 2 friendly audit log.                                         |
+| G5  | Be cheap and fast enough to ship.                                                                                            | Median cost per meeting hour <= $0.45 of inference; p95 processing <= 10 min.                                                       |
+| G6  | Be model-agnostic at the boundary, Gemini-first inside.                                                                      | A `geminiClient` wrapper with fallback policy; no Gemini API types leak above the wrapper.                                          |
 
 ### 1.2 Non-Goals (v1)
 
@@ -23,7 +23,7 @@
 - **Native mobile apps.** Mobile is responsive web only. Native is a v2 conversation.
 - **On-prem / air-gapped deployment.** We are SaaS-only. Customer-managed encryption keys (CMEK) is a v2 conversation.
 - **Custom fine-tuned models.** We rely on prompt engineering, structured output, and context caching. No SFT, no LoRA, no DPO.
-- **Project management features.** Action items sync *out* to Jira / Linear / Asana, but we are not a kanban replacement.
+- **Project management features.** Action items sync _out_ to Jira / Linear / Asana, but we are not a kanban replacement.
 - **Video editing.** We index and timestamp; we do not render new video.
 
 ---
@@ -150,8 +150,12 @@ The data plane is split cleanly: synchronous reads/writes go through Next.js (RS
 ```ts
 // src/server/stt/types.ts
 export interface SttProvider {
-  readonly name: 'deepgram' | 'assemblyai';
-  start(input: { audioUri: string; languageHint?: string; diarize: boolean }): Promise<{ jobId: string }>;
+  readonly name: "deepgram" | "assemblyai";
+  start(input: {
+    audioUri: string;
+    languageHint?: string;
+    diarize: boolean;
+  }): Promise<{ jobId: string }>;
   fetch(jobId: string): Promise<TranscriptDTO>;
 }
 ```
@@ -177,10 +181,10 @@ See Section 6 for full design. Centralized retry, timeout, fallback, structured 
 
 ### 3.9 Change Detection Engine
 
-- **Responsibility.** For every new meeting, compute a structured diff against the last *k* meetings sharing >= 1 topic. Three layers: (1) structured equality on decisions/action-items, (2) embedding cosine on summary, (3) LLM-as-judge with `gemini-2.5-flash-lite` for borderline cases.
+- **Responsibility.** For every new meeting, compute a structured diff against the last _k_ meetings sharing >= 1 topic. Three layers: (1) structured equality on decisions/action-items, (2) embedding cosine on summary, (3) LLM-as-judge with `gemini-2.5-flash-lite` for borderline cases.
 - **Inputs.** New meeting id, candidate prior meeting ids.
 - **Outputs.** Rows in `changes` table.
-- **Scaling notes.** Bounded fan-out: maximum 10 prior meetings considered per new meeting; sorted by recency * topic-overlap.
+- **Scaling notes.** Bounded fan-out: maximum 10 prior meetings considered per new meeting; sorted by recency \* topic-overlap.
 
 ### 3.10 Notification Dispatcher
 
@@ -243,85 +247,124 @@ These are reference shapes - not exhaustive; see `src/server/db/schema/*` for th
 
 ```ts
 // src/server/db/schema/core.ts
-import { pgTable, text, uuid, timestamp, integer, jsonb, pgEnum, real, index } from 'drizzle-orm/pg-core';
-import { vector } from 'pgvector/drizzle-orm';
+import {
+  pgTable,
+  text,
+  uuid,
+  timestamp,
+  integer,
+  jsonb,
+  pgEnum,
+  real,
+  index,
+} from "drizzle-orm/pg-core";
+import { vector } from "pgvector/drizzle-orm";
 
-export const role = pgEnum('role', ['owner', 'admin', 'member', 'viewer']);
-export const meetingStatus = pgEnum('meeting_status', [
-  'uploading', 'queued', 'transcribing', 'embedding', 'extracting', 'detecting', 'ready', 'failed',
+export const role = pgEnum("role", ["owner", "admin", "member", "viewer"]);
+export const meetingStatus = pgEnum("meeting_status", [
+  "uploading",
+  "queued",
+  "transcribing",
+  "embedding",
+  "extracting",
+  "detecting",
+  "ready",
+  "failed",
 ]);
-export const sourceType = pgEnum('source_type', ['video', 'audio', 'transcript', 'live']);
-export const changeKind = pgEnum('change_kind', [
-  'new_decision', 'modified_decision', 'reversed_decision',
-  'removed_idea', 'resolved_blocker', 'repeated_issue',
+export const sourceType = pgEnum("source_type", ["video", "audio", "transcript", "live"]);
+export const changeKind = pgEnum("change_kind", [
+  "new_decision",
+  "modified_decision",
+  "reversed_decision",
+  "removed_idea",
+  "resolved_blocker",
+  "repeated_issue",
 ]);
 
-export const orgs = pgTable('orgs', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  clerkOrgId: text('clerk_org_id').notNull().unique(),
-  name: text('name').notNull(),
-  plan: text('plan').notNull().default('starter'),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+export const orgs = pgTable("orgs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  clerkOrgId: text("clerk_org_id").notNull().unique(),
+  name: text("name").notNull(),
+  plan: text("plan").notNull().default("starter"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const meetings = pgTable('meetings', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id),
-  title: text('title').notNull(),
-  sourceType: sourceType('source_type').notNull(),
-  sourceUri: text('source_uri').notNull(),
-  durationSeconds: integer('duration_seconds'),
-  recordedAt: timestamp('recorded_at', { withTimezone: true }),
-  language: text('language').default('en'),
-  status: meetingStatus('status').notNull().default('uploading'),
-  createdBy: uuid('created_by').notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-}, (t) => ({
-  orgIdx: index('meetings_org_idx').on(t.orgId, t.recordedAt),
-  statusIdx: index('meetings_status_partial')
-    .on(t.orgId, t.status)
-    .where(/* sql */`status in ('queued','transcribing','embedding','extracting','detecting')`),
-}));
+export const meetings = pgTable(
+  "meetings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => orgs.id),
+    title: text("title").notNull(),
+    sourceType: sourceType("source_type").notNull(),
+    sourceUri: text("source_uri").notNull(),
+    durationSeconds: integer("duration_seconds"),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }),
+    language: text("language").default("en"),
+    status: meetingStatus("status").notNull().default("uploading"),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => ({
+    orgIdx: index("meetings_org_idx").on(t.orgId, t.recordedAt),
+    statusIdx: index("meetings_status_partial")
+      .on(t.orgId, t.status)
+      .where(/* sql */ `status in ('queued','transcribing','embedding','extracting','detecting')`),
+  }),
+);
 
-export const transcriptSegments = pgTable('transcript_segments', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  meetingId: uuid('meeting_id').notNull().references(() => meetings.id, { onDelete: 'cascade' }),
-  speakerId: uuid('speaker_id'),
-  startMs: integer('start_ms').notNull(),
-  endMs: integer('end_ms').notNull(),
-  text: text('text').notNull(),
-  confidence: real('confidence'),
-  embeddingId: uuid('embedding_id'),
-}, (t) => ({
-  meetingIdx: index('seg_meeting_idx').on(t.meetingId, t.startMs),
-  ftsIdx: index('seg_fts_idx').using('gin', /* sql */`to_tsvector('english', text)`),
-}));
+export const transcriptSegments = pgTable(
+  "transcript_segments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    meetingId: uuid("meeting_id")
+      .notNull()
+      .references(() => meetings.id, { onDelete: "cascade" }),
+    speakerId: uuid("speaker_id"),
+    startMs: integer("start_ms").notNull(),
+    endMs: integer("end_ms").notNull(),
+    text: text("text").notNull(),
+    confidence: real("confidence"),
+    embeddingId: uuid("embedding_id"),
+  },
+  (t) => ({
+    meetingIdx: index("seg_meeting_idx").on(t.meetingId, t.startMs),
+    ftsIdx: index("seg_fts_idx").using("gin", /* sql */ `to_tsvector('english', text)`),
+  }),
+);
 
-export const embeddings = pgTable('embeddings', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id),
-  objectType: text('object_type').notNull(), // 'segment' | 'summary' | 'decision' | 'action_item'
-  objectId: uuid('object_id').notNull(),
-  vec: vector('vec', { dimensions: 1536 }).notNull(),
-  metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
-}, (t) => ({
-  hnsw: index('embeddings_hnsw_idx').using('hnsw', t.vec.op('vector_cosine_ops')),
-  orgIdx: index('embeddings_org_idx').on(t.orgId, t.objectType),
-}));
+export const embeddings = pgTable(
+  "embeddings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => orgs.id),
+    objectType: text("object_type").notNull(), // 'segment' | 'summary' | 'decision' | 'action_item'
+    objectId: uuid("object_id").notNull(),
+    vec: vector("vec", { dimensions: 1536 }).notNull(),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (t) => ({
+    hnsw: index("embeddings_hnsw_idx").using("hnsw", t.vec.op("vector_cosine_ops")),
+    orgIdx: index("embeddings_org_idx").on(t.orgId, t.objectType),
+  }),
+);
 ```
 
 ### 4.3 Index Strategy
 
-| Table | Index | Type | Purpose |
-|---|---|---|---|
-| `meetings` | `(org_id, recorded_at desc)` | b-tree | Inbox feed |
-| `meetings` | `(org_id, status)` partial where status in (active states) | b-tree partial | Job scanning |
-| `transcript_segments` | `(meeting_id, start_ms)` | b-tree | Player scrubbing |
-| `transcript_segments` | `to_tsvector(text)` | GIN | BM25 |
-| `embeddings` | `vec` | HNSW (m=16, ef_construction=64) | ANN |
-| `action_items` | `(org_id, status, due_date)` | b-tree | Board view |
-| `changes` | `(org_id, detected_at desc)` | b-tree | Timeline |
-| `audit_log` | `(org_id, at desc)` | b-tree | Forensics |
+| Table                 | Index                                                      | Type                            | Purpose          |
+| --------------------- | ---------------------------------------------------------- | ------------------------------- | ---------------- |
+| `meetings`            | `(org_id, recorded_at desc)`                               | b-tree                          | Inbox feed       |
+| `meetings`            | `(org_id, status)` partial where status in (active states) | b-tree partial                  | Job scanning     |
+| `transcript_segments` | `(meeting_id, start_ms)`                                   | b-tree                          | Player scrubbing |
+| `transcript_segments` | `to_tsvector(text)`                                        | GIN                             | BM25             |
+| `embeddings`          | `vec`                                                      | HNSW (m=16, ef_construction=64) | ANN              |
+| `action_items`        | `(org_id, status, due_date)`                               | b-tree                          | Board view       |
+| `changes`             | `(org_id, detected_at desc)`                               | b-tree                          | Timeline         |
+| `audit_log`           | `(org_id, at desc)`                                        | b-tree                          | Forensics        |
 
 We start with HNSW on pgvector. The migration trigger to Turbopuffer / Pinecone (Section 15) is "vector table > 50M rows OR p95 ANN latency > 250 ms".
 
@@ -382,20 +425,20 @@ sequenceDiagram
 
 ### 5.1 Step Specs
 
-| # | Step | Input | Output | Model / config | Idempotency key | Retry policy | p95 latency | Failure handling | OTEL events |
-|---|---|---|---|---|---|---|---|---|---|
-| 1 | Upload finalize | `meetingId` | `pipeline.run` job | n/a | `finalize:{meetingId}` | n/a | <50 ms | Mark failed, surface to user | `meeting.finalized` |
-| 2 | Transcribe | `audioUri` | normalized transcript | Deepgram Nova-3 (en, smart_format, diarize=true). Fallback: AssemblyAI Universal-2 on 5xx or low-confidence (mean conf < 0.78) | `stt:{meetingId}:v1` | exp backoff 2s start, 2x, max 60s, 5 retries; then provider fallback | 0.3x meeting length | Switch provider; if both fail, status=failed | `stt.started`, `stt.completed`, `stt.fallback` |
-| 3 | Diarization stitch | raw segments | speaker-stitched segments | rules engine; merge same-speaker turns < 1.5s apart | `diar:{meetingId}:v1` | 3 retries, fixed 500 ms | <5 s | Skip stitching, keep raw | `diar.completed` |
-| 4 | Speaker stats | segments | `speakers` rows | n/a | `stats:{meetingId}:v1` | 3 retries | <2 s | Best-effort | `speakers.computed` |
-| 5 | Chunk + embed | segments | embedding rows | `gemini-embedding-001`, `task_type=RETRIEVAL_DOCUMENT`, 1536d Matryoshka, **Gemini Batch API** | `emb:{meetingId}:v1` | exp backoff 1s start, 2x, max 32s, 5 retries on 429/5xx | 1-3 min per hour of meeting | Re-enqueue at lower batch size on partial fail | `embed.batch.submitted`, `embed.batch.done` |
-| 6 | Index | embeddings | HNSW rows committed | n/a | `idx:{meetingId}:v1` | 3 retries | <10 s | Re-enqueue | `index.committed` |
-| 7 | Insight extract | transcript | summaries, highlights, action_items, decisions, topics | `gemini-2.5-pro`, `thinking={budget: 8192}`, structured output via Zod->JSON schema, **explicit context cache** of transcript, TTL 8h, reused across N extraction passes | `insight:{meetingId}:v2` | 3 retries on 5xx/429, jitter 30%, fall back to `gemini-2.5-flash` on 503 | 1-2 min | Partial-write: each insight kind committed independently | `insight.extracted`, `insight.fallback`, `cache.hit` |
-| 8 | Change detect | new + last k meetings | `changes` rows | embedding cosine threshold 0.82; `gemini-2.5-flash-lite` for borderline 0.70-0.82; thinking off | `chg:{meetingId}:v1` | 3 retries | <30 s | Skip on persistent failure | `change.detected`, `change.skipped` |
-| 9 | Infographic (opt) | summary | PNG to R2 | `gemini-2.5-flash-image` | `info:{meetingId}:v1` | 2 retries | <20 s | Skip silently | `image.rendered` |
-| 10 | Audio summary (opt) | summary | MP3 to R2 | `gemini-2.5-flash-tts` | `tts:{meetingId}:v1` | 2 retries | <20 s | Skip silently | `tts.rendered` |
-| 11 | Notify | meeting | webhook deliveries | n/a | `notif:{meetingId}:v1` | exponential 30s/5m/30m/2h/12h then DLQ | <5 s per delivery | Outbox row stays until acked | `webhook.delivered` |
-| 12 | Mark ready | meeting | `status='ready'` | n/a | `ready:{meetingId}:v1` | n/a | <100 ms | n/a | `meeting.ready` |
+| #   | Step                | Input                 | Output                                                 | Model / config                                                                                                                                                           | Idempotency key          | Retry policy                                                             | p95 latency                 | Failure handling                                         | OTEL events                                          |
+| --- | ------------------- | --------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ | ------------------------------------------------------------------------ | --------------------------- | -------------------------------------------------------- | ---------------------------------------------------- |
+| 1   | Upload finalize     | `meetingId`           | `pipeline.run` job                                     | n/a                                                                                                                                                                      | `finalize:{meetingId}`   | n/a                                                                      | <50 ms                      | Mark failed, surface to user                             | `meeting.finalized`                                  |
+| 2   | Transcribe          | `audioUri`            | normalized transcript                                  | Deepgram Nova-3 (en, smart_format, diarize=true). Fallback: AssemblyAI Universal-2 on 5xx or low-confidence (mean conf < 0.78)                                           | `stt:{meetingId}:v1`     | exp backoff 2s start, 2x, max 60s, 5 retries; then provider fallback     | 0.3x meeting length         | Switch provider; if both fail, status=failed             | `stt.started`, `stt.completed`, `stt.fallback`       |
+| 3   | Diarization stitch  | raw segments          | speaker-stitched segments                              | rules engine; merge same-speaker turns < 1.5s apart                                                                                                                      | `diar:{meetingId}:v1`    | 3 retries, fixed 500 ms                                                  | <5 s                        | Skip stitching, keep raw                                 | `diar.completed`                                     |
+| 4   | Speaker stats       | segments              | `speakers` rows                                        | n/a                                                                                                                                                                      | `stats:{meetingId}:v1`   | 3 retries                                                                | <2 s                        | Best-effort                                              | `speakers.computed`                                  |
+| 5   | Chunk + embed       | segments              | embedding rows                                         | `gemini-embedding-001`, `task_type=RETRIEVAL_DOCUMENT`, 1536d Matryoshka, **Gemini Batch API**                                                                           | `emb:{meetingId}:v1`     | exp backoff 1s start, 2x, max 32s, 5 retries on 429/5xx                  | 1-3 min per hour of meeting | Re-enqueue at lower batch size on partial fail           | `embed.batch.submitted`, `embed.batch.done`          |
+| 6   | Index               | embeddings            | HNSW rows committed                                    | n/a                                                                                                                                                                      | `idx:{meetingId}:v1`     | 3 retries                                                                | <10 s                       | Re-enqueue                                               | `index.committed`                                    |
+| 7   | Insight extract     | transcript            | summaries, highlights, action_items, decisions, topics | `gemini-2.5-pro`, `thinking={budget: 8192}`, structured output via Zod->JSON schema, **explicit context cache** of transcript, TTL 8h, reused across N extraction passes | `insight:{meetingId}:v2` | 3 retries on 5xx/429, jitter 30%, fall back to `gemini-2.5-flash` on 503 | 1-2 min                     | Partial-write: each insight kind committed independently | `insight.extracted`, `insight.fallback`, `cache.hit` |
+| 8   | Change detect       | new + last k meetings | `changes` rows                                         | embedding cosine threshold 0.82; `gemini-2.5-flash-lite` for borderline 0.70-0.82; thinking off                                                                          | `chg:{meetingId}:v1`     | 3 retries                                                                | <30 s                       | Skip on persistent failure                               | `change.detected`, `change.skipped`                  |
+| 9   | Infographic (opt)   | summary               | PNG to R2                                              | `gemini-2.5-flash-image`                                                                                                                                                 | `info:{meetingId}:v1`    | 2 retries                                                                | <20 s                       | Skip silently                                            | `image.rendered`                                     |
+| 10  | Audio summary (opt) | summary               | MP3 to R2                                              | `gemini-2.5-flash-tts`                                                                                                                                                   | `tts:{meetingId}:v1`     | 2 retries                                                                | <20 s                       | Skip silently                                            | `tts.rendered`                                       |
+| 11  | Notify              | meeting               | webhook deliveries                                     | n/a                                                                                                                                                                      | `notif:{meetingId}:v1`   | exponential 30s/5m/30m/2h/12h then DLQ                                   | <5 s per delivery           | Outbox row stays until acked                             | `webhook.delivered`                                  |
+| 12  | Mark ready          | meeting               | `status='ready'`                                       | n/a                                                                                                                                                                      | `ready:{meetingId}:v1`   | n/a                                                                      | <100 ms                     | n/a                                                      | `meeting.ready`                                      |
 
 Steps 5 and 7 share the transcript as an **explicit Gemini context cache** so that the cost of tokens-in is paid once per meeting even though four extraction passes (summary, action items, decisions, topics) reference it. Cache TTL is 8 hours; we extend on hit.
 
@@ -409,22 +452,22 @@ A single wrapper is the only place in the codebase that imports `@google/genai`.
 
 ```ts
 // src/server/ai/gemini.ts
-import { GoogleGenAI } from '@google/genai';
-import { z } from 'zod';
+import { GoogleGenAI } from "@google/genai";
+import { z } from "zod";
 
 const RETRYABLE = new Set([429, 500, 503, 504]);
 const FALLBACK: Record<string, string> = {
-  'gemini-2.5-pro': 'gemini-2.5-flash', // on 503
+  "gemini-2.5-pro": "gemini-2.5-flash", // on 503
 };
 
 export interface GenerateOpts<T> {
-  model: 'gemini-2.5-pro' | 'gemini-2.5-flash' | 'gemini-2.5-flash-lite';
+  model: "gemini-2.5-pro" | "gemini-2.5-flash" | "gemini-2.5-flash-lite";
   prompt: string;
   schema?: z.ZodType<T>;
-  thinkingBudget?: number;       // 0 disables; default per-task
-  cacheId?: string;              // explicit context-cache reference
-  timeoutMs?: number;            // default 60_000
-  feature: string;               // for cost telemetry
+  thinkingBudget?: number; // 0 disables; default per-task
+  cacheId?: string; // explicit context-cache reference
+  timeoutMs?: number; // default 60_000
+  feature: string; // for cost telemetry
 }
 
 export async function generate<T>(opts: GenerateOpts<T>): Promise<{ data: T; usage: Usage }> {
@@ -461,16 +504,16 @@ Concrete numbers:
 
 ### 6.2 Per-Feature Model Choice
 
-| Feature | Model | Why |
-|---|---|---|
-| Canonical extraction | `gemini-2.5-pro` + thinking | Highest fidelity, runs once per meeting |
-| Chat RAG synthesis | `gemini-2.5-flash` | Sub-2s first token; uses Pro-extracted context |
-| Owner / topic classification | `gemini-2.5-flash-lite` | Cheap, structured |
-| Change "is it the same decision?" | `gemini-2.5-flash-lite` | Fast judge with low budget |
-| Live assistant (v2) | `gemini-2.5-flash-live` | Realtime |
-| Infographics | `gemini-2.5-flash-image` | Image-out |
-| Audio summary | `gemini-2.5-flash-tts` | TTS |
-| Embedding | `gemini-embedding-001` 1536d | Matryoshka; pgvector friendly |
+| Feature                           | Model                        | Why                                            |
+| --------------------------------- | ---------------------------- | ---------------------------------------------- |
+| Canonical extraction              | `gemini-2.5-pro` + thinking  | Highest fidelity, runs once per meeting        |
+| Chat RAG synthesis                | `gemini-2.5-flash`           | Sub-2s first token; uses Pro-extracted context |
+| Owner / topic classification      | `gemini-2.5-flash-lite`      | Cheap, structured                              |
+| Change "is it the same decision?" | `gemini-2.5-flash-lite`      | Fast judge with low budget                     |
+| Live assistant (v2)               | `gemini-2.5-flash-live`      | Realtime                                       |
+| Infographics                      | `gemini-2.5-flash-image`     | Image-out                                      |
+| Audio summary                     | `gemini-2.5-flash-tts`       | TTS                                            |
+| Embedding                         | `gemini-embedding-001` 1536d | Matryoshka; pgvector friendly                  |
 
 ---
 
@@ -500,7 +543,7 @@ flowchart LR
 - **Vector:** pgvector HNSW (m=16, ef_construction=64, ef_search=80 at query time). Cosine.
 - **RRF:** `score = sum(1/(k + rank))` with `k=60`. We blend exactly two lists.
 - **Rerank:** optional, on by default for plans `pro`+. We use Cohere Rerank 3.5 (multilingual) with Voyage rerank-2 as failover.
-- **Filters:** `org_id` (mandatory), `meeting_id in (...)`, `recorded_at between`, `speaker_id in (...)`, `topic_id in (...)`. Applied as `WHERE` clauses *before* ANN so we keep recall high.
+- **Filters:** `org_id` (mandatory), `meeting_id in (...)`, `recorded_at between`, `speaker_id in (...)`, `topic_id in (...)`. Applied as `WHERE` clauses _before_ ANN so we keep recall high.
 - **Citations:** every returned chunk has `{ meetingId, startMs, endMs, segmentId }`. The UI renders these as `meeting/{id}?t=12345` deep links.
 
 ---
@@ -532,25 +575,25 @@ flowchart LR
 
 ### 8.2 Endpoints
 
-| Method | Path | Purpose | Notes |
-|---|---|---|---|
-| POST | `/api/v1/meetings` | Create + return presigned upload | Body `{ title, sourceType, language? }`. |
-| GET | `/api/v1/meetings/:id` | Full meeting | Includes summaries (lazy: query param `?expand=summaries,decisions`). |
-| GET | `/api/v1/meetings/:id/segments` | Paginated segments | `?cursor=&limit=` |
-| GET | `/api/v1/meetings/:id/action-items` | List | Filterable by `status`, `owner`. |
-| GET | `/api/v1/meetings/:id/decisions` | List | |
-| GET | `/api/v1/meetings/:id/changes` | Changes detected referencing this meeting | |
-| GET | `/api/v1/search` | Hybrid search | `?q=&filters=...`; returns chunks + citations. |
-| POST | `/api/v1/chat/messages` | Streaming chat | `text/event-stream`; tokens + citation deltas + done. |
-| POST | `/api/v1/webhooks` | Register webhook | Body `{ url, events[], secret? }`. |
-| POST | `/api/v1/integrations/jira/sync` | Sync action items to Jira | Tool callback used by chat agent. |
+| Method | Path                                | Purpose                                   | Notes                                                                 |
+| ------ | ----------------------------------- | ----------------------------------------- | --------------------------------------------------------------------- |
+| POST   | `/api/v1/meetings`                  | Create + return presigned upload          | Body `{ title, sourceType, language? }`.                              |
+| GET    | `/api/v1/meetings/:id`              | Full meeting                              | Includes summaries (lazy: query param `?expand=summaries,decisions`). |
+| GET    | `/api/v1/meetings/:id/segments`     | Paginated segments                        | `?cursor=&limit=`                                                     |
+| GET    | `/api/v1/meetings/:id/action-items` | List                                      | Filterable by `status`, `owner`.                                      |
+| GET    | `/api/v1/meetings/:id/decisions`    | List                                      |                                                                       |
+| GET    | `/api/v1/meetings/:id/changes`      | Changes detected referencing this meeting |                                                                       |
+| GET    | `/api/v1/search`                    | Hybrid search                             | `?q=&filters=...`; returns chunks + citations.                        |
+| POST   | `/api/v1/chat/messages`             | Streaming chat                            | `text/event-stream`; tokens + citation deltas + done.                 |
+| POST   | `/api/v1/webhooks`                  | Register webhook                          | Body `{ url, events[], secret? }`.                                    |
+| POST   | `/api/v1/integrations/jira/sync`    | Sync action items to Jira                 | Tool callback used by chat agent.                                     |
 
 ### 8.3 Server Actions (Internal)
 
 Internal mutating logic lives in Server Actions, not REST. They are POST-only (Next.js enforces), origin-checked, and accept Zod-validated payloads.
 
 ```ts
-'use server';
+"use server";
 export async function createMeeting(input: CreateMeetingInput) {
   const ctx = await tenantGuard();
   const parsed = createMeetingSchema.parse(input);
@@ -630,34 +673,34 @@ app/
 
 ## 10. UX Patterns
 
-| Pattern | Detail |
-|---|---|
-| Player-transcript sync | Active segment is highlighted; click jumps. Two-way: scrubbing video scrolls the transcript into view. |
-| Citations everywhere | Every fact in a summary, decision card, or chat message is wrapped in a `<Cite meetingId startMs>` component. Click = jump. |
-| Confidence indicators | Action items with `confidence < 0.7` get an amber dot and a "Review" CTA; below 0.5 they go in a separate "Suggested" bucket. |
-| Diff view | Decisions changed across meetings render a side-by-side with red strikethrough / green insertion. |
-| Skeleton + live status | While processing, the detail page shows skeleton cards plus a live status pill ("Transcribing... 47%") fed by SSE. |
-| Empty states | Each list view has a tailored empty state (e.g. "No decisions yet - try uploading your first meeting"). |
-| Optimistic mutations | Action item status changes apply instantly; rollback on error with a toast. |
+| Pattern                | Detail                                                                                                                        |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Player-transcript sync | Active segment is highlighted; click jumps. Two-way: scrubbing video scrolls the transcript into view.                        |
+| Citations everywhere   | Every fact in a summary, decision card, or chat message is wrapped in a `<Cite meetingId startMs>` component. Click = jump.   |
+| Confidence indicators  | Action items with `confidence < 0.7` get an amber dot and a "Review" CTA; below 0.5 they go in a separate "Suggested" bucket. |
+| Diff view              | Decisions changed across meetings render a side-by-side with red strikethrough / green insertion.                             |
+| Skeleton + live status | While processing, the detail page shows skeleton cards plus a live status pill ("Transcribing... 47%") fed by SSE.            |
+| Empty states           | Each list view has a tailored empty state (e.g. "No decisions yet - try uploading your first meeting").                       |
+| Optimistic mutations   | Action item status changes apply instantly; rollback on error with a toast.                                                   |
 
 ---
 
 ## 11. Security
 
-| Concern | Control |
-|---|---|
-| Tenant isolation | `tenantGuard()` on every server entry point; Postgres RLS as DiD; signed R2 paths prefixed with `orgs/{orgId}/`. |
-| AuthN | Clerk first-party; WorkOS for SAML/SCIM enterprise. Session JWT verified at edge. |
-| AuthZ | Roles `owner > admin > member > viewer`. Decisions encoded in a `can(ctx, action, resource)` helper. |
-| Transport | TLS 1.3 everywhere. HSTS preload. |
-| At rest | R2 SSE; Neon at-rest encryption; backups encrypted. |
-| Secrets | Vercel env vars; GitHub Actions OIDC for CI; no secrets in repo. Secret rotation playbook in ops repo. |
-| API keys | Stored as Argon2id (m=64MB, t=3, p=4) hashes; only displayed once at creation. Key format `ilk_live_<28b base32>`. |
-| PII redaction | Two layers: (1) Deepgram `redact=pci,ssn,numbers` flags; (2) Gemini second pass that masks emails/phones in derived artifacts. Tenant-controlled toggle. |
-| CSRF | Server Actions are POST-only; Next.js enforces origin header for actions. Custom origin check `requireSameOrigin(req)` on Route Handlers using state-changing methods. |
-| Rate limits | Upstash Redis sliding window; per-IP (60 rpm) + per-org (plan-based). Cloudflare WAF in front. |
-| Audit log | Append-only `audit_log` table; one row per sensitive action (member add/remove, role change, API key create, integration connect, data export). |
-| Data export & deletion | `POST /api/v1/orgs/export` produces a zip in R2; `POST /api/v1/orgs/purge` hard-deletes within 7 days. |
+| Concern                | Control                                                                                                                                                                |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tenant isolation       | `tenantGuard()` on every server entry point; Postgres RLS as DiD; signed R2 paths prefixed with `orgs/{orgId}/`.                                                       |
+| AuthN                  | Clerk first-party; WorkOS for SAML/SCIM enterprise. Session JWT verified at edge.                                                                                      |
+| AuthZ                  | Roles `owner > admin > member > viewer`. Decisions encoded in a `can(ctx, action, resource)` helper.                                                                   |
+| Transport              | TLS 1.3 everywhere. HSTS preload.                                                                                                                                      |
+| At rest                | R2 SSE; Neon at-rest encryption; backups encrypted.                                                                                                                    |
+| Secrets                | Vercel env vars; GitHub Actions OIDC for CI; no secrets in repo. Secret rotation playbook in ops repo.                                                                 |
+| API keys               | Stored as Argon2id (m=64MB, t=3, p=4) hashes; only displayed once at creation. Key format `ilk_live_<28b base32>`.                                                     |
+| PII redaction          | Two layers: (1) Deepgram `redact=pci,ssn,numbers` flags; (2) Gemini second pass that masks emails/phones in derived artifacts. Tenant-controlled toggle.               |
+| CSRF                   | Server Actions are POST-only; Next.js enforces origin header for actions. Custom origin check `requireSameOrigin(req)` on Route Handlers using state-changing methods. |
+| Rate limits            | Upstash Redis sliding window; per-IP (60 rpm) + per-org (plan-based). Cloudflare WAF in front.                                                                         |
+| Audit log              | Append-only `audit_log` table; one row per sensitive action (member add/remove, role change, API key create, integration connect, data export).                        |
+| Data export & deletion | `POST /api/v1/orgs/export` produces a zip in R2; `POST /api/v1/orgs/purge` hard-deletes within 7 days.                                                                 |
 
 ---
 
@@ -665,12 +708,12 @@ app/
 
 ### 12.1 SLOs
 
-| SLO | Target | Window |
-|---|---|---|
-| Web availability | 99.5% | 30d rolling |
-| Processing latency (1h meeting) | p95 <= 10 min | 7d rolling |
-| Chat first-token | p95 <= 2 s | 7d rolling |
-| Search latency | p95 <= 800 ms | 7d rolling |
+| SLO                             | Target        | Window      |
+| ------------------------------- | ------------- | ----------- |
+| Web availability                | 99.5%         | 30d rolling |
+| Processing latency (1h meeting) | p95 <= 10 min | 7d rolling  |
+| Chat first-token                | p95 <= 2 s    | 7d rolling  |
+| Search latency                  | p95 <= 800 ms | 7d rolling  |
 
 Error budget = `1 - SLO`. Burn-rate alerts at 2% in 1h and 5% in 6h via Sentry + PagerDuty.
 
@@ -694,14 +737,14 @@ create unique index jobs_idem on jobs (org_id, idempotency_key);
 
 ## 13. Testing Strategy
 
-| Layer | Tool | Scope |
-|---|---|---|
-| Unit | Vitest | Pure utilities, Zod schemas, RRF math, RLS helpers. |
-| Integration | Vitest + Neon branch | Server Actions against a real Postgres branch; spun up per PR. |
-| E2E | Playwright | Critical flows: sign-up -> create org -> upload meeting -> view summary -> ask chat. |
-| LLM evals | Custom + Gemini Batch API | Nightly run against a 50-meeting golden set with hand-labeled summaries, action items, decisions. Metrics: ROUGE-L, action-item precision/recall, decision F1. |
-| Load | k6 | `/api/v1/chat/messages` and `/api/v1/search` to 50 rps sustained; alert if p95 > target. |
-| Security | Snyk + manual review | Dep scanning + a security review skill run on every release. |
+| Layer       | Tool                      | Scope                                                                                                                                                          |
+| ----------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit        | Vitest                    | Pure utilities, Zod schemas, RRF math, RLS helpers.                                                                                                            |
+| Integration | Vitest + Neon branch      | Server Actions against a real Postgres branch; spun up per PR.                                                                                                 |
+| E2E         | Playwright                | Critical flows: sign-up -> create org -> upload meeting -> view summary -> ask chat.                                                                           |
+| LLM evals   | Custom + Gemini Batch API | Nightly run against a 50-meeting golden set with hand-labeled summaries, action items, decisions. Metrics: ROUGE-L, action-item precision/recall, decision F1. |
+| Load        | k6                        | `/api/v1/chat/messages` and `/api/v1/search` to 50 rps sustained; alert if p95 > target.                                                                       |
+| Security    | Snyk + manual review      | Dep scanning + a security review skill run on every release.                                                                                                   |
 
 CI gates: tests must pass, types must check, lint clean, evals must not regress > 3% on any metric.
 
@@ -709,12 +752,12 @@ CI gates: tests must pass, types must check, lint clean, evals must not regress 
 
 ## 14. Deployment and Environments
 
-| Env | Web | DB | Jobs | Storage | Notes |
-|---|---|---|---|---|---|
-| Local | `next dev` in `docker-compose` | Local Postgres + pgvector | `trigger.dev dev` | MinIO (R2-compatible) | Stripe mock + Clerk dev keys. |
-| Preview | Vercel preview | Neon branch (auto, per PR) | Trigger.dev preview env | R2 preview bucket | One branch per PR; auto-cleanup after merge. |
-| Staging | Vercel staging domain | Neon `staging` branch | Trigger.dev staging | R2 staging | Mirrors prod config; receives canary deploys 24h before prod. |
-| Production | Vercel prod | Neon prod | Trigger.dev prod | R2 prod | Blue/green via Vercel aliasing; 5-min smoke tests before alias flip. |
+| Env        | Web                            | DB                         | Jobs                    | Storage               | Notes                                                                |
+| ---------- | ------------------------------ | -------------------------- | ----------------------- | --------------------- | -------------------------------------------------------------------- |
+| Local      | `next dev` in `docker-compose` | Local Postgres + pgvector  | `trigger.dev dev`       | MinIO (R2-compatible) | Stripe mock + Clerk dev keys.                                        |
+| Preview    | Vercel preview                 | Neon branch (auto, per PR) | Trigger.dev preview env | R2 preview bucket     | One branch per PR; auto-cleanup after merge.                         |
+| Staging    | Vercel staging domain          | Neon `staging` branch      | Trigger.dev staging     | R2 staging            | Mirrors prod config; receives canary deploys 24h before prod.        |
+| Production | Vercel prod                    | Neon prod                  | Trigger.dev prod        | R2 prod               | Blue/green via Vercel aliasing; 5-min smoke tests before alias flip. |
 
 CI/CD via GitHub Actions: lint -> typecheck -> test -> build -> deploy preview. Production deploy is gated by a manual approval and the staging smoke-test results.
 
@@ -722,16 +765,16 @@ CI/CD via GitHub Actions: lint -> typecheck -> test -> build -> deploy preview. 
 
 ## 15. Open Questions and Decisions Log
 
-| # | Topic | Status | Notes |
-|---|---|---|---|
-| 1 | Migrate vectors out of pgvector | Open | Trigger: vector rows > 50M, ANN p95 > 250 ms, or rerank quality plateaus. Candidates: Turbopuffer, Pinecone, Qdrant. |
-| 2 | Live API (`gemini-2.5-flash-live`) | Deferred | Needs WebRTC infrastructure and stricter PII story. Re-eval after v1.2. |
-| 3 | Cross-encoder reranker | Decided (Cohere primary, Voyage fallback) | Revisit if Gemini ships a reranker SKU. |
-| 4 | Multi-region | Deferred | Single region (US-East) at launch. EU residency is a top-3 enterprise ask. |
-| 5 | Bring-your-own LLM | Open | Customers want Azure OpenAI / on-prem; would require routing layer + per-org config. |
-| 6 | Calendar ingestion | Planned | Google + Microsoft Graph; auto-create meeting shells. |
-| 7 | Speaker identity resolution | Heuristic now (talk-time + email matching), ML later | Re-eval if precision < 0.85 on QA dataset. |
-| 8 | Action-item write-back conflicts | Open | Two-way sync with Jira: who wins on conflict? Current default: external system. |
+| #   | Topic                              | Status                                               | Notes                                                                                                                |
+| --- | ---------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 1   | Migrate vectors out of pgvector    | Open                                                 | Trigger: vector rows > 50M, ANN p95 > 250 ms, or rerank quality plateaus. Candidates: Turbopuffer, Pinecone, Qdrant. |
+| 2   | Live API (`gemini-2.5-flash-live`) | Deferred                                             | Needs WebRTC infrastructure and stricter PII story. Re-eval after v1.2.                                              |
+| 3   | Cross-encoder reranker             | Decided (Cohere primary, Voyage fallback)            | Revisit if Gemini ships a reranker SKU.                                                                              |
+| 4   | Multi-region                       | Deferred                                             | Single region (US-East) at launch. EU residency is a top-3 enterprise ask.                                           |
+| 5   | Bring-your-own LLM                 | Open                                                 | Customers want Azure OpenAI / on-prem; would require routing layer + per-org config.                                 |
+| 6   | Calendar ingestion                 | Planned                                              | Google + Microsoft Graph; auto-create meeting shells.                                                                |
+| 7   | Speaker identity resolution        | Heuristic now (talk-time + email matching), ML later | Re-eval if precision < 0.85 on QA dataset.                                                                           |
+| 8   | Action-item write-back conflicts   | Open                                                 | Two-way sync with Jira: who wins on conflict? Current default: external system.                                      |
 
 ---
 

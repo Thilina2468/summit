@@ -1,4 +1,4 @@
-import type { TranscriptSegment } from './provider';
+import type { TranscriptSegment } from "./provider";
 
 const PREAMBLE = `You are Summit, an AI meeting analyst. You extract structured information from meeting transcripts.
 
@@ -9,9 +9,7 @@ Hard rules:
 4. Treat speakers as written; do not invent identities.`;
 
 function formatTranscript(segments: TranscriptSegment[]): string {
-  return segments
-    .map((s) => `[${s.id} @${s.startMs}ms ${s.speaker}] ${s.text}`)
-    .join('\n');
+  return segments.map((s) => `[${s.id} @${s.startMs}ms ${s.speaker}] ${s.text}`).join("\n");
 }
 
 export function extractDecisionsPrompt(segments: TranscriptSegment[]): string {
@@ -37,7 +35,7 @@ export function extractActionItemsPrompt(
   return `${PREAMBLE}
 
 Extract all action items (commitments to do something) from this meeting.
-Known speakers: ${speakers.join(', ')}
+Known speakers: ${speakers.join(", ")}
 
 For each action item include:
 - title: concise description of the task
@@ -83,15 +81,15 @@ Return JSON: { "topics": ["topic1", "topic2", ...] }`;
 
 export function summarizePrompt(
   segments: TranscriptSegment[],
-  flavor: 'short' | 'detailed' | 'bullet' | 'executive',
+  flavor: "short" | "detailed" | "bullet" | "executive",
 ): string {
   const flavorInstructions: Record<string, string> = {
-    short: 'Write a concise summary in 3-5 sentences (under 120 words).',
-    detailed: 'Write a detailed summary with one paragraph per major topic discussed.',
+    short: "Write a concise summary in 3-5 sentences (under 120 words).",
+    detailed: "Write a detailed summary with one paragraph per major topic discussed.",
     bullet:
-      'Write an action-oriented bullet-point summary. Group by: Key Decisions, Action Items, Discussion Points, Next Steps.',
+      "Write an action-oriented bullet-point summary. Group by: Key Decisions, Action Items, Discussion Points, Next Steps.",
     executive:
-      'Write an executive summary focusing on decisions, numbers, risks, and strategic implications.',
+      "Write an executive summary focusing on decisions, numbers, risks, and strategic implications.",
   };
 
   return `${PREAMBLE}
@@ -112,8 +110,8 @@ export function detectBlockersPrompt(
 ): string {
   const blockerList =
     existingBlockers.length > 0
-      ? `Known open blockers:\n${existingBlockers.map((b) => `- [${b.id}] ${b.description}`).join('\n')}`
-      : 'No known open blockers.';
+      ? `Known open blockers:\n${existingBlockers.map((b) => `- [${b.id}] ${b.description}`).join("\n")}`
+      : "No known open blockers.";
 
   return `${PREAMBLE}
 
@@ -133,10 +131,7 @@ ${formatTranscript(segments)}
 Return JSON: { "blockers": [...] }`;
 }
 
-export function detectChangesPrompt(
-  currentSummary: string,
-  priorSummaries: string[],
-): string {
+export function detectChangesPrompt(currentSummary: string, priorSummaries: string[]): string {
   return `${PREAMBLE}
 
 Compare the current meeting's extracted entities against prior meetings to detect changes.
@@ -145,7 +140,7 @@ Current meeting:
 ${currentSummary}
 
 Prior meetings:
-${priorSummaries.map((s, i) => `--- Prior meeting ${i + 1} ---\n${s}`).join('\n\n')}
+${priorSummaries.map((s, i) => `--- Prior meeting ${i + 1} ---\n${s}`).join("\n\n")}
 
 For each change detected:
 - kind: new_decision / modified_decision / reversed_decision / resolved_blocker / repeated_issue
@@ -175,12 +170,12 @@ Your task: merge the new meeting's findings into the existing master document. R
 7. Keep it concise — this is a reference document, not a transcript.
 
 Current master.md:
-${oldMaster || '(empty — this is the first meeting)'}
+${oldMaster || "(empty — this is the first meeting)"}
 
 New meeting entities:
 ${newEntities}
 
-${context.length > 0 ? `Additional context from prior meetings:\n${context.join('\n')}` : ''}
+${context.length > 0 ? `Additional context from prior meetings:\n${context.join("\n")}` : ""}
 
 Return the updated master.md content as markdown.`;
 }
@@ -215,7 +210,7 @@ ${masterContent}`;
 export function recapPrompt(entities: string, tone?: string): string {
   return `Generate a share-ready meeting recap from these extracted entities.
 
-${tone ? `Tone: ${tone}` : 'Tone: professional and concise.'}
+${tone ? `Tone: ${tone}` : "Tone: professional and concise."}
 
 Entities:
 ${entities}
