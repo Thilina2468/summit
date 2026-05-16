@@ -13,10 +13,16 @@ export function useApi<T>(fetcher: () => Promise<T>) {
   useEffect(() => {
     let cancelled = false;
     fetcher().then(
-      (result) => { if (!cancelled) setState({ data: result, status: "success", error: "" }); },
-      (e: unknown) => { if (!cancelled) setState({ data: null, status: "error", error: String(e) }); },
+      (result) => {
+        if (!cancelled) setState({ data: result, status: "success", error: "" });
+      },
+      (e: unknown) => {
+        if (!cancelled) setState({ data: null, status: "error", error: String(e) });
+      },
     );
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const reload = () => setTick((t) => t + 1);

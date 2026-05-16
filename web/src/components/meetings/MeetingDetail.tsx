@@ -194,7 +194,9 @@ export function MeetingDetail({ meetingId, theme, onToggleTheme, onSearch, onNav
               placeholder="Ask about this meeting…"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") void handleChat(); }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void handleChat();
+              }}
             />
             <button onClick={() => void handleChat()} disabled={streaming}>
               <Send size={13} />
