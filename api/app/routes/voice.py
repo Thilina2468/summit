@@ -20,6 +20,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from groq import Groq
 from sqlmodel import select
@@ -115,10 +116,12 @@ async def _build_rag_context(
 ) -> list[str]:
     """Gather context to anchor the model's answer.
 
-    Order: master doc → most recent summaries → top transcript segments
-    (keyword + vector hits). All scoped to the given project.
+    Order: master doc → most recent summaries → keyword-matched transcript
+    segments. All scoped to the given project. Vector search is intentionally
+    NOT done here — provider.embed() falls back to Gemini and we don't want to
+    burn that quota from the popup. Keyword match is enough for short voice
+    questions over a small project corpus.
     """
-    provider = get_ai_provider()
     parts: list[str] = []
 
     master = (
@@ -154,22 +157,6 @@ async def _build_rag_context(
     ql = question.lower()
     words = [w for w in ql.split() if w]
     matched: list[TranscriptSegment] = [s for s in all_segs if any(w in s.text.lower() for w in words)]
-
-    embedded = [s for s in all_segs if s.embedding]
-    if embedded:
-        try:
-            [query_vec] = await provider.embed([question])
-            scored: list[tuple[TranscriptSegment, float]] = []
-            for seg in embedded:
-                seg_vec = json.loads(seg.embedding) if seg.embedding else []
-                scored.append((seg, _cosine(query_vec, seg_vec)))
-            scored.sort(key=lambda x: x[1], reverse=True)
-            for seg, _ in scored[:5]:
-                if seg not in matched:
-                    matched.append(seg)
-        except Exception as exc:
-            # Vector match is best-effort — fall back to keyword hits if anything goes wrong.
-            print(f"[VOICE] vector match skipped: {exc}")
 
     for seg in matched[:MAX_SEGMENT_HITS]:
         mt = next((m for m in meetings if m.id == seg.meeting_id), None)
@@ -226,6 +213,50 @@ def _persist_voice_audio(conv_id: str, msg_id: str, audio: bytes, mime: str) -> 
         return None
 
 
+async def _ollama_chat_stream(
+    model: str,
+    base_url: str,
+    question: str,
+    context_parts: list[str],
+) -> AsyncIterator[str]:
+    """Stream a chat answer from a local Ollama server.
+
+    Pure HTTP — no extra Python dep, just httpx. Yields text chunks the same
+    way the AIProvider.chat_stream contract does, so callers can swap one in
+    for the other without touching the consumer.
+    """
+    system = (
+        "You are the Summit assistant. Answer the user's question using the project "
+        "context below. Be concise. When you reference specific transcript segments, "
+        "cite them inline as [seg:<id>].\n\n"
+        "<context>\n" + "\n\n".join(context_parts) + "\n</context>"
+    )
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": question},
+        ],
+        "stream": True,
+    }
+    timeout = httpx.Timeout(connect=5.0, read=180.0, write=10.0, pool=5.0)
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        async with client.stream("POST", f"{base_url.rstrip('/')}/api/chat", json=payload) as resp:
+            resp.raise_for_status()
+            async for line in resp.aiter_lines():
+                if not line:
+                    continue
+                try:
+                    chunk = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                content = (chunk.get("message") or {}).get("content")
+                if content:
+                    yield content
+                if chunk.get("done"):
+                    return
+
+
 async def _stream_answer(
     *,
     provider: Any,
@@ -239,11 +270,25 @@ async def _stream_answer(
     full = ""
     yield {"data": json.dumps({"type": "transcription", "text": question})}
 
+    settings = get_settings()
+    if settings.ollama_chat_model:
+        backend = f"ollama:{settings.ollama_chat_model}"
+        chat_iter = _ollama_chat_stream(
+            settings.ollama_chat_model,
+            settings.ollama_base_url,
+            question,
+            context_parts,
+        )
+    else:
+        backend = f"provider:{provider.name}"
+        chat_iter = provider.chat_stream(
+            [{"role": "user", "content": question}],
+            context_parts,
+        )
+    print(f"   [STEP] streaming answer from {backend}")
+
     t_stream = time.time()
-    async for chunk in provider.chat_stream(
-        [{"role": "user", "content": question}],
-        context_parts,
-    ):
+    async for chunk in chat_iter:
         full += chunk
         yield {"data": json.dumps({"type": "answer", "text": chunk})}
 
