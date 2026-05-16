@@ -8,16 +8,18 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.config import get_settings
-from app.db.engine import init_db
+from app.db.mongo import connect, disconnect
 
 settings = get_settings()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    await init_db()
-    print("[OK] Database initialized")
-    yield
+    await connect()
+    try:
+        yield
+    finally:
+        await disconnect()
 
 
 app = FastAPI(

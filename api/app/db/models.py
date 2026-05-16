@@ -1,29 +1,34 @@
-"""All 14 SQLModel tables — mirrors the Drizzle schema 1:1."""
+"""Pydantic models for Mongo documents — one class per collection.
 
-from datetime import datetime
+`id` is the nanoid string, stored as Mongo's `_id`. When inserting, dump with
+`by_alias=True`; when returning to clients, use `app.db.mongo.to_response`
+to rename `_id` back to `id`.
+"""
 
-from sqlmodel import Field, SQLModel
+from datetime import datetime, timezone
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 def _now() -> str:
-    return datetime.utcnow().isoformat()
+    return datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
 
 
-# ── Projects ──
-class Project(SQLModel, table=True):
-    __tablename__ = "projects"
-    id: str = Field(primary_key=True)
+class _Doc(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="allow")
+
+    id: str = Field(alias="_id")
+
+
+class Project(_Doc):
     name: str
     category: str = "other"  # saas | media | web-service | other
     description: str | None = None
     created_at: str = Field(default_factory=_now)
 
 
-# ── Meetings ──
-class Meeting(SQLModel, table=True):
-    __tablename__ = "meetings"
-    id: str = Field(primary_key=True)
-    project_id: str = Field(foreign_key="projects.id")
+class Meeting(_Doc):
+    project_id: str
     title: str | None = None
     type: str = "in_person"  # in_person | online
     duration_sec: int | None = None
@@ -33,11 +38,8 @@ class Meeting(SQLModel, table=True):
     created_at: str = Field(default_factory=_now)
 
 
-# ── Transcript Segments ──
-class TranscriptSegment(SQLModel, table=True):
-    __tablename__ = "transcript_segments"
-    id: str = Field(primary_key=True)
-    meeting_id: str = Field(foreign_key="meetings.id")
+class TranscriptSegment(_Doc):
+    meeting_id: str
     start_ms: int
     end_ms: int
     speaker: str
@@ -46,11 +48,8 @@ class TranscriptSegment(SQLModel, table=True):
     embedding: str | None = None  # JSON float array
 
 
-# ── Speakers ──
-class Speaker(SQLModel, table=True):
-    __tablename__ = "speakers"
-    id: str = Field(primary_key=True)
-    project_id: str = Field(foreign_key="projects.id")
+class Speaker(_Doc):
+    project_id: str
     label: str
     resolved_name: str | None = None
     total_talk_ms: int = 0
@@ -58,12 +57,9 @@ class Speaker(SQLModel, table=True):
     created_at: str = Field(default_factory=_now)
 
 
-# ── Files ──
-class FileDoc(SQLModel, table=True):
-    __tablename__ = "files"
-    id: str = Field(primary_key=True)
-    project_id: str = Field(foreign_key="projects.id")
-    meeting_id: str | None = Field(default=None, foreign_key="meetings.id")
+class FileDoc(_Doc):
+    project_id: str
+    meeting_id: str | None = None
     kind: str  # master | summary | decisions | actions | risks | custom
     title: str
     content: str
@@ -72,11 +68,8 @@ class FileDoc(SQLModel, table=True):
     created_at: str = Field(default_factory=_now)
 
 
-# ── Decisions ──
-class Decision(SQLModel, table=True):
-    __tablename__ = "decisions"
-    id: str = Field(primary_key=True)
-    meeting_id: str = Field(foreign_key="meetings.id")
+class Decision(_Doc):
+    meeting_id: str
     topic_id: str | None = None
     statement: str
     rationale: str | None = None
@@ -87,12 +80,9 @@ class Decision(SQLModel, table=True):
     created_at: str = Field(default_factory=_now)
 
 
-# ── Action Items ──
-class ActionItem(SQLModel, table=True):
-    __tablename__ = "action_items"
-    id: str = Field(primary_key=True)
-    meeting_id: str = Field(foreign_key="meetings.id")
-    project_id: str = Field(foreign_key="projects.id")
+class ActionItem(_Doc):
+    meeting_id: str
+    project_id: str
     title: str
     owner_speaker: str | None = None
     due_date: str | None = None
@@ -103,11 +93,8 @@ class ActionItem(SQLModel, table=True):
     created_at: str = Field(default_factory=_now)
 
 
-# ── Highlights ──
-class Highlight(SQLModel, table=True):
-    __tablename__ = "highlights"
-    id: str = Field(primary_key=True)
-    meeting_id: str = Field(foreign_key="meetings.id")
+class Highlight(_Doc):
+    meeting_id: str
     start_ms: int
     end_ms: int
     label: str
@@ -115,28 +102,25 @@ class Highlight(SQLModel, table=True):
     created_at: str = Field(default_factory=_now)
 
 
-# ── Topics ──
-class Topic(SQLModel, table=True):
-    __tablename__ = "topics"
-    id: str = Field(primary_key=True)
-    project_id: str = Field(foreign_key="projects.id")
+class Topic(_Doc):
+    project_id: str
     name: str
     parent_id: str | None = None
     created_at: str = Field(default_factory=_now)
 
 
-class MeetingTopic(SQLModel, table=True):
-    __tablename__ = "meeting_topics"
-    meeting_id: str = Field(foreign_key="meetings.id", primary_key=True)
-    topic_id: str = Field(foreign_key="topics.id", primary_key=True)
+class MeetingTopic(BaseModel):
+    """Join doc — uniqueness enforced by composite index, no surrogate id."""
+
+    model_config = ConfigDict(extra="allow")
+
+    meeting_id: str
+    topic_id: str
 
 
-# ── Blockers ──
-class Blocker(SQLModel, table=True):
-    __tablename__ = "blockers"
-    id: str = Field(primary_key=True)
-    project_id: str = Field(foreign_key="projects.id")
-    meeting_id: str = Field(foreign_key="meetings.id")
+class Blocker(_Doc):
+    project_id: str
+    meeting_id: str
     description: str
     owner: str | None = None
     status: str = "open"  # open | resolved
@@ -144,12 +128,9 @@ class Blocker(SQLModel, table=True):
     created_at: str = Field(default_factory=_now)
 
 
-# ── Changes ──
-class Change(SQLModel, table=True):
-    __tablename__ = "changes"
-    id: str = Field(primary_key=True)
-    project_id: str = Field(foreign_key="projects.id")
-    meeting_id: str = Field(foreign_key="meetings.id")
+class Change(_Doc):
+    project_id: str
+    meeting_id: str
     kind: str  # new_decision | modified_decision | reversed_decision | resolved_blocker | repeated_issue
     entity_type: str
     entity_id: str
@@ -159,29 +140,21 @@ class Change(SQLModel, table=True):
     created_at: str = Field(default_factory=_now)
 
 
-# ── Conversations ──
-class Conversation(SQLModel, table=True):
-    __tablename__ = "conversations"
-    id: str = Field(primary_key=True)
-    project_id: str = Field(foreign_key="projects.id")
+class Conversation(_Doc):
+    project_id: str
     title: str = "General"
     created_at: str = Field(default_factory=_now)
 
 
-class Message(SQLModel, table=True):
-    __tablename__ = "messages"
-    id: str = Field(primary_key=True)
-    conversation_id: str = Field(foreign_key="conversations.id")
+class Message(_Doc):
+    conversation_id: str
     role: str  # user | assistant
     content: str
     citations: str | None = None  # JSON
     created_at: str = Field(default_factory=_now)
 
 
-# ── AI Calls ──
-class AICall(SQLModel, table=True):
-    __tablename__ = "ai_calls"
-    id: str = Field(primary_key=True)
+class AICall(_Doc):
     feature: str
     model: str
     input_tokens: int = 0

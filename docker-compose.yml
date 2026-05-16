@@ -16,6 +16,13 @@ services:
       PORT: 8000
       MONGO_URL: mongodb://mongo:27017/summit
       REDIS_URL: redis://redis:6379/0
+      S3_ENDPOINT: http://garage:3900
+      S3_REGION: garage
+      S3_ACCESS_KEY: GK0123456789abcdef01234567
+      S3_SECRET_KEY: 7c2f6b8e9d4a3f1c5b8e2d9a7c4f1b6e9d2a5c8f3b6e9d2a7c4f1b6e9d2a5c8f
+      S3_BUCKET_RECORDINGS: recordings
+      S3_BUCKET_EXPORTS: exports
+      S3_BUCKET_ATTACHMENTS: attachments
     volumes:
       - ./api/app:/app/app
       - ./api/tests:/app/tests
@@ -26,6 +33,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      garage-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8000/health"]
       interval: 30s
@@ -68,7 +77,42 @@ services:
       retries: 5
       start_period: 5s
 
+  # ── Garage (S3-compatible object storage) ──
+  garage:
+    image: dxflrs/garage:v1.0.1
+    container_name: summit-garage
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3900:3900"  # S3 API
+      - "127.0.0.1:3903:3903"  # admin
+    volumes:
+      - ./infra/garage/garage.toml:/etc/garage.toml:ro
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  garage-init:
+    build:
+      context: ./infra/garage
+      dockerfile: init.Dockerfile
+    container_name: summit-garage-init
+    depends_on:
+      garage:
+        condition: service_healthy
+    environment:
+      GARAGE_HOST: garage
+      GARAGE_RPC_SECRET: 1799bccfd7411eebabd44b831ca7e1f5fd6d9b0c2f7d4e8a6b9c1d3e5f7a9b0c
+      GARAGE_ADMIN_TOKEN: summit-dev-admin-token
+    restart: "no"
+
 volumes:
   api-data:
   mongo-data:
   redis-data:
+  garage-meta:
+  garage-data:

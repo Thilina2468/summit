@@ -7,19 +7,12 @@ import tempfile
 import os
 
 from fastapi import APIRouter, Depends, UploadFile, File, Form
-from sqlmodel import select
-from sqlmodel.ext.asyncio.session import AsyncSession
+from motor.motor_asyncio import AsyncIOMotorDatabase
 from sse_starlette.sse import EventSourceResponse
 
 from app.ai import get_ai_provider
-from app.db.engine import get_session
-from app.db.models import (
-    FileDoc,
-    Meeting,
-    TranscriptSegment,
-    Conversation,
-    Message,
-)
+from app.db.mongo import get_db
+from app.db.models import Conversation, Message
 from app.ids import conversation_id, message_id
 
 router = APIRouter(tags=["voice"])
@@ -38,7 +31,7 @@ def _cosine(a: list[float], b: list[float]) -> float:
 async def voice_chat(
     audio: UploadFile = File(...),
     project_id: str = Form(...),
-    session: AsyncSession = Depends(get_session),
+    db: AsyncIOMotorDatabase = Depends(get_db),
 ):
     """
     Full voice pipeline:
@@ -92,58 +85,44 @@ async def voice_chat(
     print("   [STEP] Searching project context...")
 
     # Get all meetings for this project
-    meetings = (
-        await session.exec(select(Meeting).where(Meeting.project_id == project_id))
-    ).all()
-    meeting_ids = [m.id for m in meetings]
+    meetings = await db.meetings.find({"project_id": project_id}).to_list(None)
+    meeting_ids = [m["_id"] for m in meetings]
 
     context_parts: list[str] = []
 
     # Get master doc
-    master = (
-        await session.exec(
-            select(FileDoc)
-            .where(FileDoc.project_id == project_id, FileDoc.kind == "master")
-            .order_by(FileDoc.version.desc())
-            .limit(1)
-        )
-    ).first()
+    master = await db.files.find_one(
+        {"project_id": project_id, "kind": "master"},
+        sort=[("version", -1)],
+    )
     if master:
-        context_parts.append(f"[Master Document]\n{master.content}")
+        context_parts.append(f"[Master Document]\n{master['content']}")
 
     # Get summaries
-    summaries = (
-        await session.exec(
-            select(FileDoc).where(
-                FileDoc.project_id == project_id, FileDoc.kind == "summary"
-            )
-        )
-    ).all()
+    summaries = await db.files.find(
+        {"project_id": project_id, "kind": "summary"}
+    ).to_list(None)
     for s in summaries[:3]:
-        context_parts.append(f"[Summary: {s.title}]\n{s.content}")
+        context_parts.append(f"[Summary: {s['title']}]\n{s['content']}")
 
     # Search transcript segments by keyword
     if meeting_ids:
-        all_segs = (
-            await session.exec(
-                select(TranscriptSegment).where(
-                    TranscriptSegment.meeting_id.in_(meeting_ids)
-                )
-            )
-        ).all()
+        all_segs = await db.transcript_segments.find(
+            {"meeting_id": {"$in": meeting_ids}}
+        ).to_list(None)
 
         # Keyword match
         ql = user_question.lower()
-        matched = [s for s in all_segs if any(w in s.text.lower() for w in ql.split())]
+        matched = [s for s in all_segs if any(w in s["text"].lower() for w in ql.split())]
 
         # Vector match if embeddings exist
-        embedded = [s for s in all_segs if s.embedding]
+        embedded = [s for s in all_segs if s.get("embedding")]
         if embedded:
             try:
                 [query_vec] = await provider.embed([user_question])
                 scored = []
                 for seg in embedded:
-                    seg_vec = json.loads(seg.embedding)
+                    seg_vec = json.loads(seg["embedding"])
                     score = _cosine(query_vec, seg_vec)
                     scored.append((seg, score))
                 scored.sort(key=lambda x: x[1], reverse=True)
@@ -155,39 +134,33 @@ async def voice_chat(
 
         # Add top matched segments as context
         for seg in matched[:8]:
-            m = next((mt for mt in meetings if mt.id == seg.meeting_id), None)
-            mtitle = m.title if m else "Unknown"
-            mins = seg.start_ms // 60000
-            secs = (seg.start_ms % 60000) // 1000
+            m = next((mt for mt in meetings if mt["_id"] == seg["meeting_id"]), None)
+            mtitle = m.get("title") if m else "Unknown"
+            mins = seg["start_ms"] // 60000
+            secs = (seg["start_ms"] % 60000) // 1000
             context_parts.append(
-                f"[seg:{seg.id} | meeting:{mtitle} | {mins:02d}:{secs:02d} | {seg.speaker}]\n{seg.text}"
+                f"[seg:{seg['_id']} | meeting:{mtitle} | {mins:02d}:{secs:02d} | {seg['speaker']}]\n{seg['text']}"
             )
 
     print(f"   [OK] {len(context_parts)} context chunks found")
 
     # ── Step 4: Get or create conversation ──
-    existing_conv = (
-        await session.exec(
-            select(Conversation)
-            .where(Conversation.project_id == project_id)
-            .limit(1)
-        )
-    ).first()
-    conv_id = existing_conv.id if existing_conv else conversation_id()
+    existing_conv = await db.conversations.find_one({"project_id": project_id})
+    conv_id = existing_conv["_id"] if existing_conv else conversation_id()
     if not existing_conv:
-        session.add(Conversation(id=conv_id, project_id=project_id))
-        await session.commit()
+        await db.conversations.insert_one(
+            Conversation(id=conv_id, project_id=project_id).model_dump(by_alias=True)
+        )
 
     # Save user message
-    session.add(
+    await db.messages.insert_one(
         Message(
             id=message_id(),
             conversation_id=conv_id,
             role="user",
             content=f"[voice] {user_question}",
-        )
+        ).model_dump(by_alias=True)
     )
-    await session.commit()
 
     # ── Step 5: Stream AI answer ──
     print("   [STEP] Streaming answer from Groq...")
@@ -208,15 +181,14 @@ async def voice_chat(
         yield {"data": json.dumps({"type": "done"})}
 
         # Save assistant response
-        session.add(
+        await db.messages.insert_one(
             Message(
                 id=message_id(),
                 conversation_id=conv_id,
                 role="assistant",
                 content=full,
-            )
+            ).model_dump(by_alias=True)
         )
-        await session.commit()
 
         total_ms = int((time.time() - t0) * 1000)
         stream_ms = int((time.time() - start_stream) * 1000)
@@ -230,7 +202,7 @@ async def voice_chat(
 async def text_voice_chat(
     project_id: str = Form(...),
     question: str = Form(...),
-    session: AsyncSession = Depends(get_session),
+    db: AsyncIOMotorDatabase = Depends(get_db),
 ):
     """Same as /voice but accepts text instead of audio — for testing without a mic."""
     # Reuse the same logic but skip transcription
@@ -238,36 +210,26 @@ async def text_voice_chat(
     print(f"\n[VOICE/TEXT] project: {project_id[:16]}... | \"{question[:60]}\"")
 
     # Get project context
-    meetings = (
-        await session.exec(select(Meeting).where(Meeting.project_id == project_id))
-    ).all()
-    meeting_ids = [m.id for m in meetings]
+    meetings = await db.meetings.find({"project_id": project_id}).to_list(None)
+    meeting_ids = [m["_id"] for m in meetings]
 
     context_parts: list[str] = []
 
-    master = (
-        await session.exec(
-            select(FileDoc)
-            .where(FileDoc.project_id == project_id, FileDoc.kind == "master")
-            .order_by(FileDoc.version.desc())
-            .limit(1)
-        )
-    ).first()
+    master = await db.files.find_one(
+        {"project_id": project_id, "kind": "master"},
+        sort=[("version", -1)],
+    )
     if master:
-        context_parts.append(f"[Master Document]\n{master.content}")
+        context_parts.append(f"[Master Document]\n{master['content']}")
 
     if meeting_ids:
-        all_segs = (
-            await session.exec(
-                select(TranscriptSegment).where(
-                    TranscriptSegment.meeting_id.in_(meeting_ids)
-                )
-            )
-        ).all()
+        all_segs = await db.transcript_segments.find(
+            {"meeting_id": {"$in": meeting_ids}}
+        ).to_list(None)
         ql = question.lower()
-        matched = [s for s in all_segs if any(w in s.text.lower() for w in ql.split())]
+        matched = [s for s in all_segs if any(w in s["text"].lower() for w in ql.split())]
         for seg in matched[:8]:
-            context_parts.append(f"[seg:{seg.id} | {seg.speaker}] {seg.text}")
+            context_parts.append(f"[seg:{seg['_id']} | {seg['speaker']}] {seg['text']}")
 
     async def event_stream():
         full = ""

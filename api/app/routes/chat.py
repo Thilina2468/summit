@@ -4,14 +4,13 @@ import json
 import time
 
 from fastapi import APIRouter, Depends
+from motor.motor_asyncio import AsyncIOMotorDatabase
 from pydantic import BaseModel
-from sqlmodel import select
-from sqlmodel.ext.asyncio.session import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
 from app.ai import get_ai_provider
-from app.db.engine import get_session
-from app.db.models import Conversation, FileDoc, Message
+from app.db.models import Conversation, Message
+from app.db.mongo import get_db
 from app.ids import conversation_id, message_id
 
 router = APIRouter(tags=["chat"])
@@ -24,39 +23,32 @@ class ChatBody(BaseModel):
 
 
 @router.post("/chat")
-async def chat(body: ChatBody, session: AsyncSession = Depends(get_session)):
+async def chat(body: ChatBody, db: AsyncIOMotorDatabase = Depends(get_db)):
     provider = get_ai_provider()
     print(f'\n[CHAT] CHAT — project: {body.project_id[:16]}… | "{body.message[:60]}"')
 
-    # Get or create conversation
     conv_id = body.conversation_id
     if not conv_id:
-        existing = (
-            await session.exec(select(Conversation).where(Conversation.project_id == body.project_id).limit(1))
-        ).first()
+        existing = await db.conversations.find_one({"project_id": body.project_id})
         if existing:
-            conv_id = existing.id
+            conv_id = existing["_id"]
         else:
             conv_id = conversation_id()
-            session.add(Conversation(id=conv_id, project_id=body.project_id))
-            await session.commit()
+            await db.conversations.insert_one(
+                Conversation(id=conv_id, project_id=body.project_id).model_dump(by_alias=True)
+            )
 
-    # Save user message
-    session.add(Message(id=message_id(), conversation_id=conv_id, role="user", content=body.message))
-    await session.commit()
+    await db.messages.insert_one(
+        Message(id=message_id(), conversation_id=conv_id, role="user", content=body.message).model_dump(by_alias=True)
+    )
 
-    # Get master doc as context
     context: list[str] = []
-    master = (
-        await session.exec(
-            select(FileDoc)
-            .where(FileDoc.project_id == body.project_id, FileDoc.kind == "master")
-            .order_by(FileDoc.version.desc())  # type: ignore[union-attr]
-            .limit(1)
-        )
-    ).first()
+    master = await db.files.find_one(
+        {"project_id": body.project_id, "kind": "master"},
+        sort=[("version", -1)],
+    )
     if master:
-        context.append(f"[Master Document]\n{master.content}")
+        context.append(f"[Master Document]\n{master['content']}")
 
     start = time.time()
 
@@ -70,9 +62,9 @@ async def chat(body: ChatBody, session: AsyncSession = Depends(get_session)):
             yield {"data": json.dumps({"text": chunk})}
         yield {"data": "[DONE]"}
 
-        # Save assistant message
-        session.add(Message(id=message_id(), conversation_id=conv_id, role="assistant", content=full))  # type: ignore[arg-type]
-        await session.commit()
+        await db.messages.insert_one(
+            Message(id=message_id(), conversation_id=conv_id, role="assistant", content=full).model_dump(by_alias=True)
+        )
         ms = int((time.time() - start) * 1000)
         print(f"   [OK] Response: {len(full)} chars in {ms}ms")
 

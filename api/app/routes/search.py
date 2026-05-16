@@ -5,12 +5,10 @@ import math
 import time
 
 from fastapi import APIRouter, Depends
-from sqlmodel import select
-from sqlmodel.ext.asyncio.session import AsyncSession
+from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.ai import get_ai_provider
-from app.db.engine import get_session
-from app.db.models import Meeting, TranscriptSegment
+from app.db.mongo import get_db
 
 router = APIRouter(tags=["search"])
 
@@ -29,34 +27,33 @@ async def search(
     project_id: str,
     q: str,
     top_k: int = 8,
-    session: AsyncSession = Depends(get_session),
+    db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> dict:
     start = time.time()
     print(f'\n[SEARCH] SEARCH — project: {project_id[:16]}… | q: "{q}"')
 
     # Get all segments for this project
-    meeting_ids_stmt = select(Meeting.id).where(Meeting.project_id == project_id)
-    meeting_ids = list((await session.exec(meeting_ids_stmt)).all())
+    meeting_docs = await db.meetings.find({"project_id": project_id}, {"_id": 1}).to_list(None)
+    meeting_ids = [m["_id"] for m in meeting_docs]
 
     if not meeting_ids:
         return {"results": []}
 
-    stmt = select(TranscriptSegment).where(TranscriptSegment.meeting_id.in_(meeting_ids))  # type: ignore[union-attr]
-    all_segs = (await session.exec(stmt)).all()
+    all_segs = await db.transcript_segments.find({"meeting_id": {"$in": meeting_ids}}).to_list(None)
 
     # FTS-style: simple keyword matching
     ql = q.lower()
-    fts_results = [s for s in all_segs if ql in s.text.lower()]
+    fts_results = [s for s in all_segs if ql in s["text"].lower()]
 
     # Vector search if embeddings exist
-    vec_results: list[tuple[TranscriptSegment, float]] = []
-    embedded = [s for s in all_segs if s.embedding]
+    vec_results: list[tuple[dict, float]] = []
+    embedded = [s for s in all_segs if s.get("embedding")]
     if embedded:
         try:
             provider = get_ai_provider()
             [query_vec] = await provider.embed([q])
             for seg in embedded:
-                seg_vec = json.loads(seg.embedding)  # type: ignore[arg-type]
+                seg_vec = json.loads(seg["embedding"])
                 score = _cosine(query_vec, seg_vec)
                 vec_results.append((seg, score))
             vec_results.sort(key=lambda x: x[1], reverse=True)
@@ -68,11 +65,11 @@ async def search(
     scores: dict[str, float] = {}
     k = 60
     for i, seg in enumerate(fts_results[:50]):
-        scores[seg.id] = scores.get(seg.id, 0) + 1 / (k + i + 1)
+        scores[seg["_id"]] = scores.get(seg["_id"], 0) + 1 / (k + i + 1)
     for i, (seg, _) in enumerate(vec_results):
-        scores[seg.id] = scores.get(seg.id, 0) + 1 / (k + i + 1)
+        scores[seg["_id"]] = scores.get(seg["_id"], 0) + 1 / (k + i + 1)
 
-    seg_map = {s.id: s for s in all_segs}
+    seg_map = {s["_id"]: s for s in all_segs}
     ranked = sorted(scores.items(), key=lambda x: x[1], reverse=True)[:top_k]
 
     results = []
@@ -81,12 +78,12 @@ async def search(
         if s:
             results.append(
                 {
-                    "id": s.id,
-                    "meeting_id": s.meeting_id,
-                    "start_ms": s.start_ms,
-                    "end_ms": s.end_ms,
-                    "speaker": s.speaker,
-                    "text": s.text,
+                    "id": s["_id"],
+                    "meeting_id": s["meeting_id"],
+                    "start_ms": s["start_ms"],
+                    "end_ms": s["end_ms"],
+                    "speaker": s["speaker"],
+                    "text": s["text"],
                     "score": score,
                 }
             )

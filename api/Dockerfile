@@ -13,7 +13,7 @@ RUN apt-get update \
 
 RUN pip install --no-cache-dir uv
 
-COPY pyproject.toml ./
+COPY pyproject.toml README.md ./
 RUN uv pip install --system --no-cache-dir -e ".[dev]"
 
 COPY app ./app

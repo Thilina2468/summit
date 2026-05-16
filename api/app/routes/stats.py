@@ -1,55 +1,43 @@
 """Project stats endpoint."""
 
 from fastapi import APIRouter, Depends
-from sqlmodel import select
-from sqlmodel.ext.asyncio.session import AsyncSession
+from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.db.engine import get_session
-from app.db.models import (
-    ActionItem,
-    Blocker,
-    Change,
-    Decision,
-    FileDoc,
-    Meeting,
-    Project,
-    Speaker,
-    Topic,
-)
+from app.db.mongo import get_db, to_response
 
 router = APIRouter(prefix="/projects", tags=["stats"])
 
 
 @router.get("/{pid}/stats")
-async def project_stats(pid: str, session: AsyncSession = Depends(get_session)) -> dict:
-    p = await session.get(Project, pid)
+async def project_stats(pid: str, db: AsyncIOMotorDatabase = Depends(get_db)) -> dict:
+    p = await db.projects.find_one({"_id": pid})
     if not p:
         return {"error": "not found"}
 
-    meetings = (await session.exec(select(Meeting).where(Meeting.project_id == pid))).all()
-    mid_list = [m.id for m in meetings]
+    meetings = await db.meetings.find({"project_id": pid}, {"_id": 1}).to_list(None)
+    mid_list = [m["_id"] for m in meetings]
 
-    decisions = (
-        (await session.exec(select(Decision).where(Decision.meeting_id.in_(mid_list)))).all() if mid_list else []
-    )  # type: ignore[union-attr]
-    action_items = (await session.exec(select(ActionItem).where(ActionItem.project_id == pid))).all()
-    blockers = (await session.exec(select(Blocker).where(Blocker.project_id == pid, Blocker.status == "open"))).all()
-    topics = (await session.exec(select(Topic).where(Topic.project_id == pid))).all()
-    speakers = (await session.exec(select(Speaker).where(Speaker.project_id == pid))).all()
-    files = (await session.exec(select(FileDoc).where(FileDoc.project_id == pid))).all()
-    changes = (await session.exec(select(Change).where(Change.project_id == pid))).all()
+    decisions_count = (
+        await db.decisions.count_documents({"meeting_id": {"$in": mid_list}}) if mid_list else 0
+    )
+    action_items = await db.action_items.find({"project_id": pid}).to_list(None)
+    blockers_count = await db.blockers.count_documents({"project_id": pid, "status": "open"})
+    topics_count = await db.topics.count_documents({"project_id": pid})
+    speakers_count = await db.speakers.count_documents({"project_id": pid})
+    files_count = await db.files.count_documents({"project_id": pid})
+    changes_count = await db.changes.count_documents({"project_id": pid})
 
     return {
-        "project": p.model_dump(),
+        "project": to_response(p),
         "counts": {
             "meetings": len(meetings),
-            "decisions": len(decisions),
+            "decisions": decisions_count,
             "action_items": len(action_items),
-            "open_action_items": len([a for a in action_items if a.status == "open"]),
-            "blockers": len(blockers),
-            "topics": len(topics),
-            "speakers": len(speakers),
-            "files": len(files),
-            "changes": len(changes),
+            "open_action_items": len([a for a in action_items if a.get("status") == "open"]),
+            "blockers": blockers_count,
+            "topics": topics_count,
+            "speakers": speakers_count,
+            "files": files_count,
+            "changes": changes_count,
         },
     }

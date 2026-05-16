@@ -1,5 +1,5 @@
 """
-Seed script — populates the DB with 2 projects, meetings, and runs
+Seed script — populates MongoDB with 2 projects, meetings, and runs
 the AI pipeline to generate real decisions/actions/highlights from Groq.
 
 Run: python -m scripts.seed (from api/ folder)
@@ -16,10 +16,52 @@ import json
 import time
 
 from app.ai import get_ai_provider
+from app.ai.provider import MeetingEntities
 from app.ai.provider import TranscriptSegment as TSeg
-from app.db.engine import async_session, init_db
-from app.db.models import Conversation, Meeting, Message, Project, Speaker, TranscriptSegment
-from app.ids import conversation_id, meeting_id, message_id, project_id, segment_id, speaker_id
+from app.db.models import (
+    ActionItem,
+    Conversation,
+    Decision,
+    FileDoc,
+    Highlight,
+    Meeting,
+    Message,
+    Project,
+    Speaker,
+    TranscriptSegment,
+)
+from app.db.mongo import connect, disconnect, get_db
+from app.ids import (
+    action_item_id,
+    conversation_id,
+    decision_id,
+    file_id,
+    highlight_id,
+    meeting_id,
+    message_id,
+    project_id,
+    segment_id,
+    speaker_id,
+)
+
+# ── Collections wiped on each reseed for idempotency ──
+_COLLECTIONS = [
+    "projects",
+    "meetings",
+    "transcript_segments",
+    "speakers",
+    "files",
+    "decisions",
+    "action_items",
+    "highlights",
+    "topics",
+    "meeting_topics",
+    "blockers",
+    "changes",
+    "conversations",
+    "messages",
+    "ai_calls",
+]
 
 # ── Raw transcript data (realistic meeting content) ──
 KICKOFF_TRANSCRIPT = [
@@ -137,263 +179,253 @@ DESIGN_REVIEW_TRANSCRIPT = [
 ]
 
 
-async def seed():
-    await init_db()
+async def seed() -> None:
+    await connect()
+    db = get_db()
+
+    # Clean-slate reseed
+    for coll in _COLLECTIONS:
+        await db[coll].delete_many({})
+
     provider = get_ai_provider()
     print(f"\n[SEED] Seeding database with AI provider: {provider.name}")
     print("=" * 60)
 
-    async with async_session() as session:
-        # ── Project 1: Acme Corp ──
-        p1_id = project_id()
-        session.add(
-            Project(
-                id=p1_id,
-                name="Acme Corp",
-                category="saas",
-                description="SaaS product launch — pricing, timeline, and GTM.",
+    # ── Project 1: Acme Corp ──
+    p1_id = project_id()
+    p1 = Project(
+        id=p1_id,
+        name="Acme Corp",
+        category="saas",
+        description="SaaS product launch — pricing, timeline, and GTM.",
+    )
+    await db.projects.insert_one(p1.model_dump(by_alias=True))
+
+    # ── Project 2: API Gateway ──
+    p2_id = project_id()
+    p2 = Project(
+        id=p2_id,
+        name="API Gateway",
+        category="web-service",
+        description="Backend infrastructure and API design.",
+    )
+    await db.projects.insert_one(p2.model_dump(by_alias=True))
+    print("[OK] 2 projects created")
+
+    # ── Meeting 1: Kickoff ──
+    m1_id = meeting_id()
+    m1 = Meeting(
+        id=m1_id,
+        project_id=p1_id,
+        title="Kickoff — Pricing & Timeline",
+        type="in_person",
+        status="processing",
+    )
+    await db.meetings.insert_one(m1.model_dump(by_alias=True))
+
+    # ── Meeting 2: Design Review ──
+    m2_id = meeting_id()
+    m2 = Meeting(
+        id=m2_id,
+        project_id=p2_id,
+        title="API Design Review",
+        type="online",
+        status="processing",
+    )
+    await db.meetings.insert_one(m2.model_dump(by_alias=True))
+    print("[OK] 2 meetings created")
+
+    # ── Insert segments for both meetings ──
+    async def insert_transcript(mid: str, pid: str, transcript: list[dict]) -> list[TSeg]:
+        segs: list[TSeg] = []
+        seg_docs: list[dict] = []
+        spk_stats: dict[str, dict] = {}
+        for t in transcript:
+            sid = segment_id()
+            seg_docs.append(
+                TranscriptSegment(
+                    id=sid,
+                    meeting_id=mid,
+                    start_ms=t["start"],
+                    end_ms=t["end"],
+                    speaker=t["spk"],
+                    text=t["txt"],
+                    confidence=0.92,
+                ).model_dump(by_alias=True)
             )
-        )
-
-        # ── Project 2: API Gateway ──
-        p2_id = project_id()
-        session.add(
-            Project(
-                id=p2_id,
-                name="API Gateway",
-                category="web-service",
-                description="Backend infrastructure and API design.",
-            )
-        )
-        await session.commit()
-        print("[OK] 2 projects created")
-
-        # ── Meeting 1: Kickoff ──
-        m1_id = meeting_id()
-        session.add(
-            Meeting(
-                id=m1_id,
-                project_id=p1_id,
-                title="Kickoff — Pricing & Timeline",
-                type="in_person",
-                status="processing",
-            )
-        )
-
-        # ── Meeting 2: Design Review ──
-        m2_id = meeting_id()
-        session.add(
-            Meeting(
-                id=m2_id,
-                project_id=p2_id,
-                title="API Design Review",
-                type="online",
-                status="processing",
-            )
-        )
-        await session.commit()
-        print("[OK] 2 meetings created")
-
-        # ── Insert segments for both meetings ──
-        async def insert_transcript(mid: str, pid: str, transcript: list[dict]) -> list[TSeg]:
-            segs = []
-            spk_stats: dict[str, dict] = {}
-            for t in transcript:
-                sid = segment_id()
-                session.add(
-                    TranscriptSegment(
-                        id=sid,
-                        meeting_id=mid,
-                        start_ms=t["start"],
-                        end_ms=t["end"],
-                        speaker=t["spk"],
-                        text=t["txt"],
-                        confidence=0.92,
-                    )
-                )
-                segs.append(
-                    TSeg(
-                        id=sid,
-                        start_ms=t["start"],
-                        end_ms=t["end"],
-                        speaker=t["spk"],
-                        text=t["txt"],
-                        confidence=0.92,
-                    )
-                )
-                st = spk_stats.setdefault(t["spk"], {"ms": 0, "turns": 0})
-                st["ms"] += t["end"] - t["start"]
-                st["turns"] += 1
-
-            for label, st in spk_stats.items():
-                session.add(
-                    Speaker(
-                        id=speaker_id(),
-                        project_id=pid,
-                        label=label,
-                        total_talk_ms=st["ms"],
-                        turn_count=st["turns"],
-                    )
-                )
-            await session.commit()
-            return segs
-
-        segs1 = await insert_transcript(m1_id, p1_id, KICKOFF_TRANSCRIPT)
-        print(f"[OK] {len(segs1)} segments + speakers for Kickoff")
-
-        segs2 = await insert_transcript(m2_id, p2_id, DESIGN_REVIEW_TRANSCRIPT)
-        print(f"[OK] {len(segs2)} segments + speakers for Design Review")
-
-        # ── Run AI on Meeting 1 ──
-        print("\n[AI] Running AI extraction on Kickoff meeting...")
-        t0 = time.time()
-
-        print("   Embedding segments...")
-        vecs = await provider.embed([s.text for s in segs1])
-        for i, s in enumerate(segs1):
-            if i < len(vecs):
-                seg = await session.get(TranscriptSegment, s.id)
-                if seg:
-                    seg.embedding = json.dumps(vecs[i])
-        await session.commit()
-        print(f"   [OK] {len(vecs)} embeddings stored")
-
-        print("   Extracting decisions...")
-        decisions = await provider.extract_decisions(segs1)
-        from app.db.models import Decision
-        from app.ids import decision_id
-
-        for d in decisions:
-            session.add(
-                Decision(
-                    id=decision_id(),
-                    meeting_id=m1_id,
-                    statement=d.statement,
-                    rationale=d.rationale,
-                    citations=json.dumps([c.__dict__ for c in d.citations]),
-                    confidence=d.confidence,
+            segs.append(
+                TSeg(
+                    id=sid,
+                    start_ms=t["start"],
+                    end_ms=t["end"],
+                    speaker=t["spk"],
+                    text=t["txt"],
+                    confidence=0.92,
                 )
             )
-        await session.commit()
-        print(f"   [OK] {len(decisions)} decisions")
+            st = spk_stats.setdefault(t["spk"], {"ms": 0, "turns": 0})
+            st["ms"] += t["end"] - t["start"]
+            st["turns"] += 1
 
-        print("   Extracting action items...")
-        actions = await provider.extract_action_items(segs1, ["Priya", "Dex", "Sara", "Adel"])
-        from app.db.models import ActionItem
-        from app.ids import action_item_id
+        if seg_docs:
+            await db.transcript_segments.insert_many(seg_docs)
 
-        for a in actions:
-            session.add(
-                ActionItem(
-                    id=action_item_id(),
-                    meeting_id=m1_id,
-                    project_id=p1_id,
-                    title=a.title,
-                    owner_speaker=a.owner_speaker,
-                    due_date=a.due_date,
-                    priority=a.priority,
-                    confidence=a.confidence,
-                    evidence=json.dumps({"quote": a.evidence_quote}),
-                )
+        speaker_docs = [
+            Speaker(
+                id=speaker_id(),
+                project_id=pid,
+                label=label,
+                total_talk_ms=st["ms"],
+                turn_count=st["turns"],
+            ).model_dump(by_alias=True)
+            for label, st in spk_stats.items()
+        ]
+        if speaker_docs:
+            await db.speakers.insert_many(speaker_docs)
+        return segs
+
+    segs1 = await insert_transcript(m1_id, p1_id, KICKOFF_TRANSCRIPT)
+    print(f"[OK] {len(segs1)} segments + speakers for Kickoff")
+
+    segs2 = await insert_transcript(m2_id, p2_id, DESIGN_REVIEW_TRANSCRIPT)
+    print(f"[OK] {len(segs2)} segments + speakers for Design Review")
+
+    # ── Run AI on Meeting 1 ──
+    print("\n[AI] Running AI extraction on Kickoff meeting...")
+    t0 = time.time()
+
+    print("   Embedding segments...")
+    vecs = await provider.embed([s.text for s in segs1])
+    for i, s in enumerate(segs1):
+        if i < len(vecs):
+            await db.transcript_segments.update_one(
+                {"_id": s.id},
+                {"$set": {"embedding": json.dumps(vecs[i])}},
             )
-        await session.commit()
-        print(f"   [OK] {len(actions)} action items")
+    print(f"   [OK] {len(vecs)} embeddings stored")
 
-        print("   Extracting highlights...")
-        highlights = await provider.extract_highlights(segs1)
-        from app.db.models import Highlight
-        from app.ids import highlight_id
+    print("   Extracting decisions...")
+    decisions = await provider.extract_decisions(segs1)
+    decision_docs = [
+        Decision(
+            id=decision_id(),
+            meeting_id=m1_id,
+            statement=d.statement,
+            rationale=d.rationale,
+            citations=json.dumps([c.__dict__ for c in d.citations]),
+            confidence=d.confidence,
+        ).model_dump(by_alias=True)
+        for d in decisions
+    ]
+    if decision_docs:
+        await db.decisions.insert_many(decision_docs)
+    print(f"   [OK] {len(decisions)} decisions")
 
-        for h in highlights:
-            session.add(
-                Highlight(
-                    id=highlight_id(),
-                    meeting_id=m1_id,
-                    start_ms=h.start_ms,
-                    end_ms=h.end_ms,
-                    label=h.label,
-                    rationale=h.rationale,
-                )
-            )
-        await session.commit()
-        print(f"   [OK] {len(highlights)} highlights")
+    print("   Extracting action items...")
+    actions = await provider.extract_action_items(segs1, ["Priya", "Dex", "Sara", "Adel"])
+    action_docs = [
+        ActionItem(
+            id=action_item_id(),
+            meeting_id=m1_id,
+            project_id=p1_id,
+            title=a.title,
+            owner_speaker=a.owner_speaker,
+            due_date=a.due_date,
+            priority=a.priority,
+            confidence=a.confidence,
+            evidence=json.dumps({"quote": a.evidence_quote}),
+        ).model_dump(by_alias=True)
+        for a in actions
+    ]
+    if action_docs:
+        await db.action_items.insert_many(action_docs)
+    print(f"   [OK] {len(actions)} action items")
 
-        print("   Generating summary...")
-        summary = await provider.summarize(segs1, "detailed")
-        from app.db.models import FileDoc
-        from app.ids import file_id
+    print("   Extracting highlights...")
+    highlights = await provider.extract_highlights(segs1)
+    highlight_docs = [
+        Highlight(
+            id=highlight_id(),
+            meeting_id=m1_id,
+            start_ms=h.start_ms,
+            end_ms=h.end_ms,
+            label=h.label,
+            rationale=h.rationale,
+        ).model_dump(by_alias=True)
+        for h in highlights
+    ]
+    if highlight_docs:
+        await db.highlights.insert_many(highlight_docs)
+    print(f"   [OK] {len(highlights)} highlights")
 
-        session.add(
-            FileDoc(
-                id=file_id(),
-                project_id=p1_id,
-                meeting_id=m1_id,
-                kind="summary",
-                title="Kickoff — Summary",
-                content=summary,
-            )
-        )
-        await session.commit()
-        print(f"   [OK] Summary ({len(summary)} chars)")
+    print("   Generating summary...")
+    summary = await provider.summarize(segs1, "detailed")
+    summary_doc = FileDoc(
+        id=file_id(),
+        project_id=p1_id,
+        meeting_id=m1_id,
+        kind="summary",
+        title="Kickoff — Summary",
+        content=summary,
+    )
+    await db.files.insert_one(summary_doc.model_dump(by_alias=True))
+    print(f"   [OK] Summary ({len(summary)} chars)")
 
-        print("   Generating master doc...")
-        from app.ai.provider import MeetingEntities
+    print("   Generating master doc...")
+    entities = MeetingEntities(
+        decisions=decisions, action_items=actions, highlights=highlights, summary=summary
+    )
+    master = await provider.update_master("", entities, [])
+    master_doc = FileDoc(
+        id=file_id(),
+        project_id=p1_id,
+        kind="master",
+        title="Master Document",
+        content=master,
+    )
+    await db.files.insert_one(master_doc.model_dump(by_alias=True))
+    print(f"   [OK] Master doc ({len(master)} chars)")
 
-        entities = MeetingEntities(decisions=decisions, action_items=actions, highlights=highlights, summary=summary)
-        master = await provider.update_master("", entities, [])
-        session.add(
-            FileDoc(
-                id=file_id(),
-                project_id=p1_id,
-                kind="master",
-                title="Master Document",
-                content=master,
-            )
-        )
-        await session.commit()
-        print(f"   [OK] Master doc ({len(master)} chars)")
+    # Mark meetings ready
+    await db.meetings.update_one(
+        {"_id": m1_id},
+        {"$set": {"status": "ready", "duration_sec": 90, "recorded_at": "2026-05-10T14:00:00Z"}},
+    )
+    await db.meetings.update_one(
+        {"_id": m2_id},
+        {"$set": {"status": "ready", "duration_sec": 75, "recorded_at": "2026-05-13T15:00:00Z"}},
+    )
 
-        # Mark meetings ready
-        m1 = await session.get(Meeting, m1_id)
-        if m1:
-            m1.status = "ready"
-            m1.duration_sec = 90
-            m1.recorded_at = "2026-05-10T14:00:00Z"
-        m2 = await session.get(Meeting, m2_id)
-        if m2:
-            m2.status = "ready"
-            m2.duration_sec = 75
-            m2.recorded_at = "2026-05-13T15:00:00Z"
-        await session.commit()
+    # ── Chat conversation ──
+    conv_id = conversation_id()
+    conv = Conversation(id=conv_id, project_id=p1_id, title="General")
+    await db.conversations.insert_one(conv.model_dump(by_alias=True))
 
-        # ── Chat conversation ──
-        conv_id = conversation_id()
-        session.add(Conversation(id=conv_id, project_id=p1_id, title="General"))
-        session.add(
-            Message(
-                id=message_id(),
-                conversation_id=conv_id,
-                role="user",
-                content="What did we decide about pricing?",
-            )
-        )
-        session.add(
-            Message(
-                id=message_id(),
-                conversation_id=conv_id,
-                role="assistant",
-                content="The team decided on **flat $99/seat/month pricing**, replacing the per-meeting model [seg:seg_fixture_003]. Sara suggested a **14-day free trial** with no credit card required.",
-            )
-        )
-        await session.commit()
+    msg_docs = [
+        Message(
+            id=message_id(),
+            conversation_id=conv_id,
+            role="user",
+            content="What did we decide about pricing?",
+        ).model_dump(by_alias=True),
+        Message(
+            id=message_id(),
+            conversation_id=conv_id,
+            role="assistant",
+            content="The team decided on **flat $99/seat/month pricing**, replacing the per-meeting model [seg:seg_fixture_003]. Sara suggested a **14-day free trial** with no credit card required.",
+        ).model_dump(by_alias=True),
+    ]
+    await db.messages.insert_many(msg_docs)
 
-        total = time.time() - t0
-        print(f"\n{'=' * 60}")
-        print(f"[SEED] Seed complete in {total:.1f}s")
-        print(f"   2 projects, 2 meetings, {len(segs1) + len(segs2)} segments")
-        print(f"   {len(decisions)} decisions, {len(actions)} actions, {len(highlights)} highlights")
-        print("   1 summary, 1 master doc, 1 chat conversation")
-        print(f"{'=' * 60}\n")
+    total = time.time() - t0
+    print(f"\n{'=' * 60}")
+    print(f"[SEED] Seed complete in {total:.1f}s")
+    print(f"   2 projects, 2 meetings, {len(segs1) + len(segs2)} segments")
+    print(f"   {len(decisions)} decisions, {len(actions)} actions, {len(highlights)} highlights")
+    print("   1 summary, 1 master doc, 1 chat conversation")
+    print(f"{'=' * 60}\n")
+
+    await disconnect()
 
 
 if __name__ == "__main__":

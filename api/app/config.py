@@ -33,12 +33,14 @@ class Settings(BaseSettings):
     # Redis
     redis_url: str = "redis://localhost:6379/0"
 
-    # SQLite (fallback / legacy)
-    database_url: str = "sqlite+aiosqlite:///./data/summit.db"
-
-    # Storage
-    storage_provider: Literal["local", "r2"] = "local"
-    storage_path: str = "./data/storage"
+    # Object storage (S3-compatible, e.g. Garage / MinIO / AWS S3)
+    s3_endpoint: str = "http://garage:3900"
+    s3_region: str = "garage"
+    s3_access_key: str = "GK0123456789abcdef01234567"
+    s3_secret_key: str = "7c2f6b8e9d4a3f1c5b8e2d9a7c4f1b6e9d2a5c8f3b6e9d2a7c4f1b6e9d2a5c8f"
+    s3_bucket_recordings: str = "recordings"
+    s3_bucket_exports: str = "exports"
+    s3_bucket_attachments: str = "attachments"
 
 
 @lru_cache(maxsize=1)
