@@ -10,21 +10,15 @@ const Topbar = ({ left, center, right }) => (
 
 const Brand = ({ onClick }) => (
   <button className="brand" onClick={onClick}>
-    <span className="brand-mark">
-      <Icons.SummitMark size={12} />
-    </span>
+    <span className="brand-mark"><Icons.SummitMark size={12} /></span>
     Summit
   </button>
 );
 
 const Crumb = ({ children, onClick }) => (
   <>
-    <span className="crumb-sep">
-      <Icons.ChevSlash size={12} />
-    </span>
-    <button className="crumb" onClick={onClick}>
-      {children}
-    </button>
+    <span className="crumb-sep"><Icons.ChevSlash size={12}/></span>
+    <button className="crumb" onClick={onClick}>{children}</button>
   </>
 );
 
@@ -36,10 +30,10 @@ const BackButton = ({ onClick }) => (
 
 const NavPill = ({ active, onChange }) => (
   <div className="tabs">
-    {["Dashboard", "Summit", "Meetings"].map((tab) => (
+    {['Dashboard', 'Summit', 'Meetings'].map(tab => (
       <button
         key={tab}
-        className={`tab ${active === tab ? "active" : ""}`}
+        className={`tab ${active === tab ? 'active' : ''}`}
         onClick={() => onChange(tab)}
       >
         {tab}
@@ -51,27 +45,21 @@ const NavPill = ({ active, onChange }) => (
 const ThemeToggle = ({ theme, onChange }) => (
   <button
     className="btn btn-ghost btn-icon"
-    onClick={() => onChange(theme === "dark" ? "light" : "dark")}
+    onClick={() => onChange(theme === 'dark' ? 'light' : 'dark')}
     aria-label="Toggle theme"
-    title={theme === "dark" ? "Switch to light" : "Switch to dark"}
+    title={theme === 'dark' ? 'Switch to light' : 'Switch to dark'}
   >
-    {theme === "dark" ? <Icons.Sun size={15} /> : <Icons.Moon size={15} />}
+    {theme === 'dark' ? <Icons.Sun size={15}/> : <Icons.Moon size={15}/>}
   </button>
 );
 
-const ChatBar = ({ placeholder = "Ask Summit anything…" }) => (
+const ChatBar = ({ placeholder = 'Ask Summit anything…' }) => (
   <div className="chat-bar">
     <div className="chat-wrap">
-      <span className="chat-lead">
-        <Icons.Search size={14} />
-      </span>
+      <span className="chat-lead"><Icons.Search size={14}/></span>
       <input className="chat-input-bare" placeholder={placeholder} />
-      <button className="btn btn-ghost btn-icon" aria-label="Voice">
-        <Icons.Mic size={14} />
-      </button>
-      <button className="btn btn-default btn-icon" aria-label="Send">
-        <Icons.Send size={13} />
-      </button>
+      <button className="btn btn-ghost btn-icon" aria-label="Voice"><Icons.Mic size={14} /></button>
+      <button className="btn btn-default btn-icon" aria-label="Send"><Icons.Send size={13} /></button>
     </div>
   </div>
 );
