@@ -42,6 +42,7 @@ from app.routes.meetings import router as meetings_router
 from app.routes.projects import router as projects_router
 from app.routes.search import router as search_router
 from app.routes.stats import router as stats_router
+from app.routes.voice import router as voice_router
 
 app.include_router(projects_router)
 app.include_router(meetings_router)
@@ -49,6 +50,7 @@ app.include_router(chat_router)
 app.include_router(search_router)
 app.include_router(finalize_router)
 app.include_router(stats_router)
+app.include_router(voice_router)
 
 
 @app.get("/health", tags=["meta"])
