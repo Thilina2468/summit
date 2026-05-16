@@ -38,6 +38,7 @@ app.add_middleware(
 )
 
 # Register routes
+from app.routes.attachments import router as attachments_router
 from app.routes.audio import router as audio_router
 from app.routes.chat import router as chat_router
 from app.routes.files import router as files_router
@@ -62,6 +63,7 @@ app.include_router(stats_router)
 app.include_router(transcribe_router)
 app.include_router(voice_router)
 app.include_router(audio_router)
+app.include_router(attachments_router)
 app.include_router(files_router)
 
 

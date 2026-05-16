@@ -96,6 +96,18 @@ export interface MeetingDetail {
   highlights: Highlight[];
 }
 
+export interface Attachment {
+  id: string;
+  project_id: string;
+  meeting_id: string | null;
+  kind: string;
+  title: string;
+  /** S3 key for uploaded files, or absolute URL for web sources. */
+  content: string;
+  version: number;
+  created_at: string;
+}
+
 export interface ProjectStats {
   project: Project;
   counts: {

@@ -150,6 +150,23 @@ export const More = ({ size = 14 }: P) => (
     }
   />
 );
+export const Paperclip = ({ size = 14 }: P) => (
+  <S
+    size={size}
+    d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l8.57-8.57a4 4 0 0 1 5.66 5.66l-8.49 8.49a2 2 0 0 1-2.83-2.83l7.07-7.07"
+  />
+);
+export const Link = ({ size = 14 }: P) => (
+  <S
+    size={size}
+    d={
+      <>
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      </>
+    }
+  />
+);
 export const Pdf = ({ size = 14 }: P) => (
   <S
     size={size}

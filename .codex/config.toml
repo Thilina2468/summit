@@ -1,0 +1,7 @@
+[mcp_servers.shadcn]
+args = [
+    "-y",
+    "shadcn@latest",
+    "mcp",
+]
+command = "npx"

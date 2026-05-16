@@ -186,3 +186,4 @@ desktop/src-tauri/WixTools/
 # --- Docker ---
 .docker/
 
+.claude/worktrees/
