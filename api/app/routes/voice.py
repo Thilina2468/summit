@@ -133,18 +133,12 @@ async def _build_rag_context(
         parts.append(f"[Master Document]\n{master.content}")
 
     summaries = (
-        await session.exec(
-            select(FileDoc).where(
-                FileDoc.project_id == project_id, FileDoc.kind == "summary"
-            )
-        )
+        await session.exec(select(FileDoc).where(FileDoc.project_id == project_id, FileDoc.kind == "summary"))
     ).all()
     for s in summaries[:3]:
         parts.append(f"[Summary: {s.title}]\n{s.content}")
 
-    meetings = (
-        await session.exec(select(Meeting).where(Meeting.project_id == project_id))
-    ).all()
+    meetings = (await session.exec(select(Meeting).where(Meeting.project_id == project_id))).all()
     meeting_ids = [m.id for m in meetings]
     if not meeting_ids:
         return parts
@@ -159,9 +153,7 @@ async def _build_rag_context(
 
     ql = question.lower()
     words = [w for w in ql.split() if w]
-    matched: list[TranscriptSegment] = [
-        s for s in all_segs if any(w in s.text.lower() for w in words)
-    ]
+    matched: list[TranscriptSegment] = [s for s in all_segs if any(w in s.text.lower() for w in words)]
 
     embedded = [s for s in all_segs if s.embedding]
     if embedded:
@@ -183,19 +175,13 @@ async def _build_rag_context(
         mt = next((m for m in meetings if m.id == seg.meeting_id), None)
         mtitle = mt.title if mt else "Unknown"
         mins, secs = divmod(seg.start_ms // 1000, 60)
-        parts.append(
-            f"[seg:{seg.id} | meeting:{mtitle} | {mins:02d}:{secs:02d} | {seg.speaker}]\n{seg.text}"
-        )
+        parts.append(f"[seg:{seg.id} | meeting:{mtitle} | {mins:02d}:{secs:02d} | {seg.speaker}]\n{seg.text}")
 
     return parts
 
 
 async def _get_or_create_conversation(session: AsyncSession, project_id: str) -> str:
-    existing = (
-        await session.exec(
-            select(Conversation).where(Conversation.project_id == project_id).limit(1)
-        )
-    ).first()
+    existing = (await session.exec(select(Conversation).where(Conversation.project_id == project_id).limit(1))).first()
     if existing:
         return existing.id
     cid = conversation_id()
@@ -301,7 +287,7 @@ async def voice_chat(
     t1 = time.time()
     print("   [STEP] Transcribing with Whisper…")
     question = await _transcribe_audio(audio_bytes, mime)
-    print(f"   [OK] Transcribed in {int((time.time() - t1) * 1000)}ms: \"{question}\"")
+    print(f'   [OK] Transcribed in {int((time.time() - t1) * 1000)}ms: "{question}"')
     if not question:
         return {"error": "No speech detected", "transcription": ""}
 
