@@ -9,6 +9,7 @@ import type {
   ProjectStats,
   Folder,
   Segment,
+  Attachment,
 } from "@/types";
 
 // eslint-disable-next-line @typescript-eslint/dot-notation
@@ -220,6 +221,73 @@ export async function uploadMeetingAudio(
   if (!res.ok) throw new Error(`upload audio → ${res.status}`);
   return res.json() as Promise<{ audio_key: string }>;
 }
+
+// ── Attachments ──
+export interface AttachmentCreated {
+  id: string;
+  key: string;
+  title: string;
+}
+
+export async function uploadAttachment(
+  meetingId: string,
+  file: File,
+): Promise<AttachmentCreated> {
+  const form = new FormData();
+  form.append("file", file, file.name);
+  const res = await fetch(url(`/meetings/${meetingId}/attachments`), {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) {
+    let detail = "";
+    try {
+      const body = (await res.json()) as { detail?: unknown };
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      // body wasn't JSON
+    }
+    throw new Error(
+      detail ? `${detail} (${res.status})` : `Attachment upload failed: ${res.status}`,
+    );
+  }
+  return (await res.json()) as AttachmentCreated;
+}
+
+export async function addAttachmentUrl(
+  meetingId: string,
+  link: string,
+  title?: string,
+): Promise<AttachmentCreated> {
+  const form = new FormData();
+  form.append("url", link);
+  if (title) form.append("title", title);
+  const res = await fetch(url(`/meetings/${meetingId}/attachments`), {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) {
+    let detail = "";
+    try {
+      const body = (await res.json()) as { detail?: unknown };
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      // body wasn't JSON
+    }
+    throw new Error(
+      detail ? `${detail} (${res.status})` : `Attachment URL failed: ${res.status}`,
+    );
+  }
+  return (await res.json()) as AttachmentCreated;
+}
+
+export const listAttachments = (meetingId: string) =>
+  get<{ attachments: Attachment[] }>(`/meetings/${meetingId}/attachments`).then(
+    (r) => r.attachments,
+  );
+
+export const deleteAttachment = (id: string) =>
+  del<{ deleted: boolean }>(`/attachments/${id}`);
 
 // ── Finalize (run pipeline) ──
 export const finalizeMeeting = (meetingId: string) =>

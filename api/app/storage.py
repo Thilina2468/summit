@@ -80,3 +80,9 @@ async def presigned_get(bucket: str, key: str, expires_in: int = 3600) -> str:
             ExpiresIn=expires_in,
         )
         return url
+
+
+async def delete_object(bucket: str, key: str) -> None:
+    """Delete an object at `bucket/key`. Idempotent — does not raise if missing."""
+    async with _s3_client() as s3:
+        await s3.delete_object(Bucket=bucket, Key=key)

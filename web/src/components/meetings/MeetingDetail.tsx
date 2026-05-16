@@ -4,8 +4,11 @@ import {
   getMeetingDetail,
   chatStream,
   generateDoc,
+  listAttachments,
+  deleteAttachment,
   type GenerateKind,
   type GeneratedDoc,
+  type AttachmentCreated,
 } from "@/lib/api";
 import { Topbar, Brand, Crumb, BackButton } from "@/components/chrome/Topbar";
 import {
@@ -15,7 +18,9 @@ import {
   Doc,
   Filter,
   Grid,
+  Link,
   More,
+  Paperclip,
   Pdf,
   Plus,
   Search,
@@ -26,7 +31,7 @@ import {
   Table,
 } from "@/components/chrome/Icons";
 import type { Theme } from "@/hooks/use-theme";
-import type { Segment, Decision, ActionItem, Highlight } from "@/types";
+import type { Segment, Decision, ActionItem, Highlight, Attachment } from "@/types";
 import { AddSourceModal } from "./AddSourceModal";
 
 interface Props {
@@ -232,8 +237,13 @@ export function MeetingDetail({
   toast,
 }: Props) {
   const { data, status } = useApi(() => getMeetingDetail(meetingId));
+  const {
+    data: attachmentsData,
+    reload: reloadAttachments,
+  } = useApi(() => listAttachments(meetingId));
 
   const [addOpen, setAddOpen] = useState(false);
+  const [optimisticAttachments, setOptimisticAttachments] = useState<Attachment[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
@@ -248,6 +258,37 @@ export function MeetingDetail({
   const decisions = data?.decisions ?? [];
   const actionItems = data?.action_items ?? [];
   const highlights = data?.highlights ?? [];
+
+  // Merge server-side attachments with optimistic ones (de-dup by id).
+  const attachments: Attachment[] = useMemo(() => {
+    const server = attachmentsData ?? [];
+    const seen = new Set(server.map((a) => a.id));
+    const optimistic = optimisticAttachments.filter((a) => !seen.has(a.id));
+    return [...optimistic, ...server];
+  }, [attachmentsData, optimisticAttachments]);
+
+  const isUrlAttachment = (a: Attachment): boolean =>
+    /^https?:\/\//i.test(a.content);
+
+  const onAttachmentUploaded = (created: AttachmentCreated) => {
+    if (!meeting) {
+      reloadAttachments();
+      return;
+    }
+    const now = new Date().toISOString();
+    const optimistic: Attachment = {
+      id: created.id,
+      project_id: meeting.project_id,
+      meeting_id: meeting.id,
+      kind: "source",
+      title: created.title,
+      content: created.key || created.title,
+      version: 1,
+      created_at: now,
+    };
+    setOptimisticAttachments((prev) => [optimistic, ...prev]);
+    reloadAttachments();
+  };
 
   // Initialize selection map once segments arrive.
   useEffect(() => {
@@ -284,6 +325,18 @@ export function MeetingDetail({
 
   const notify = (message: string) => {
     if (toast) toast(message);
+  };
+
+  const removeAttachment = async (a: Attachment) => {
+    setOptimisticAttachments((prev) => prev.filter((x) => x.id !== a.id));
+    try {
+      await deleteAttachment(a.id);
+    } catch (error: unknown) {
+      const messageText = error instanceof Error ? error.message : String(error);
+      notify(`Couldn't remove attachment: ${messageText}`);
+    } finally {
+      reloadAttachments();
+    }
   };
 
   const sendChat = async (raw: string) => {
@@ -471,17 +524,59 @@ export function MeetingDetail({
               </div>
             )}
 
-            {status === "success" && filteredSegments.length === 0 && (
-              <div
-                style={{
-                  padding: "20px 12px",
-                  fontSize: 12,
-                  color: "hsl(var(--muted-foreground))",
-                }}
-              >
-                {sourceSearch ? "No matching segments." : "No sources yet."}
-              </div>
-            )}
+            {status === "success" &&
+              filteredSegments.length === 0 &&
+              attachments.length === 0 && (
+                <div
+                  style={{
+                    padding: "20px 12px",
+                    fontSize: 12,
+                    color: "hsl(var(--muted-foreground))",
+                  }}
+                >
+                  {sourceSearch ? "No matching segments." : "No sources yet."}
+                </div>
+              )}
+
+            {attachments.map((att) => {
+              const url = isUrlAttachment(att);
+              return (
+                <div
+                  key={att.id}
+                  className="nb-source"
+                  onClick={() => {
+                    if (url) window.open(att.content, "_blank", "noopener,noreferrer");
+                  }}
+                  style={url ? { cursor: "pointer" } : undefined}
+                >
+                  <span className="src-ico sara">
+                    {url ? <Link size={14} /> : <Paperclip size={14} />}
+                  </span>
+                  <div className="src-meta">
+                    <div className="src-name">{att.title}</div>
+                    <div className="src-sub">{url ? "Web link" : "File attachment"}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void removeAttachment(att);
+                    }}
+                    aria-label={`Remove ${att.title}`}
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      color: "hsl(var(--muted-foreground))",
+                      cursor: "pointer",
+                      padding: 4,
+                      fontSize: 11,
+                    }}
+                  >
+                    Remove
+                  </button>
+                </div>
+              );
+            })}
 
             {filteredSegments.map((segment, idx) => (
               <div
@@ -695,7 +790,12 @@ export function MeetingDetail({
         </div>
       </div>
 
-      <AddSourceModal open={addOpen} onClose={() => setAddOpen(false)} />
+      <AddSourceModal
+        open={addOpen}
+        meetingId={meeting?.id ?? null}
+        onClose={() => setAddOpen(false)}
+        onUploaded={onAttachmentUploaded}
+      />
 
       {viewerDoc ? (
         <GeneratedDocViewer
