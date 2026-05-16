@@ -25,7 +25,13 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
+      use: {
+        ...devices["Desktop Chrome"],
+        // The Summit canvas is a fixed 1440×1024 design that's scaled to fit the
+        // window. We size the viewport to match the design so nothing ends up
+        // outside the visible area.
+        viewport: { width: 1440, height: 1024 },
+      },
     },
   ],
   webServer: {

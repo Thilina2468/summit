@@ -60,7 +60,12 @@ ignore = ["S101", "E501", "S110", "B008", "E402"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers -m 'not slow' --tb=short"
+markers = [
+    "slow: marks tests that hit external AI providers (Groq) and may be slow",
+    "requires_groq: requires a working GROQ_API_KEY",
+    "requires_garage: requires a reachable Garage / S3 object store",
+]
 
 [tool.mypy]
 python_version = "3.11"

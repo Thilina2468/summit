@@ -1,0 +1,40 @@
+{"version":8,"type":"context-options","origin":"library","browserName":"","playwrightVersion":"1.60.0","options":{},"platform":"darwin","wallTime":1778957240412,"monotonicTime":16291.382,"sdkLanguage":"javascript","contextId":"request-context@d0b16b54cabd456701dd169e3abf6096","title":"01-home-and-folders.spec.ts:28 › Home and folders › home renders Summit brand"}
+{"type":"before","callId":"call@5","startTime":16293.416,"class":"APIRequestContext","method":"fetch","params":{"url":"http://localhost:5173/api/meetings","method":"GET","timeout":0},"stepId":"pw:api@28"}
+{"type":"log","callId":"call@5","time":16298.072,"message":"→ GET http://localhost:5173/api/meetings"}
+{"type":"log","callId":"call@5","time":16298.09,"message":"  user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.7778.96 Safari/537.36"}
+{"type":"log","callId":"call@5","time":16298.095,"message":"  accept: */*"}
+{"type":"log","callId":"call@5","time":16298.098,"message":"  accept-encoding: gzip,deflate,br"}
+{"type":"log","callId":"call@5","time":16308.488,"message":"← 200 OK"}
+{"type":"log","callId":"call@5","time":16308.494,"message":"  vary: Origin"}
+{"type":"log","callId":"call@5","time":16308.498,"message":"  date: Sat, 16 May 2026 18:47:19 GMT"}
+{"type":"log","callId":"call@5","time":16308.502,"message":"  server: uvicorn"}
+{"type":"log","callId":"call@5","time":16308.507,"message":"  content-length: 674"}
+{"type":"log","callId":"call@5","time":16308.512,"message":"  content-type: application/json"}
+{"type":"log","callId":"call@5","time":16308.516,"message":"  connection: close"}
+{"type":"after","callId":"call@5","endTime":16308.576,"result":{"response":{"url":"http://localhost:5173/api/meetings","status":200,"statusText":"OK","headers":[{"name":"Vary","value":"Origin"},{"name":"date","value":"Sat, 16 May 2026 18:47:19 GMT"},{"name":"server","value":"uvicorn"},{"name":"content-length","value":"674"},{"name":"content-type","value":"application/json"},{"name":"connection","value":"close"}],"body":"<Buffer>","fetchUid":"b118d9fa5295c4f21cce7a24e1b9e13e"}}}
+{"type":"before","callId":"call@8","startTime":16310.101,"class":"APIRequestContext","method":"fetch","params":{"url":"http://localhost:5173/api/projects","method":"GET","timeout":0},"stepId":"pw:api@29"}
+{"type":"log","callId":"call@8","time":16310.298,"message":"→ GET http://localhost:5173/api/projects"}
+{"type":"log","callId":"call@8","time":16310.303,"message":"  user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.7778.96 Safari/537.36"}
+{"type":"log","callId":"call@8","time":16310.305,"message":"  accept: */*"}
+{"type":"log","callId":"call@8","time":16310.307,"message":"  accept-encoding: gzip,deflate,br"}
+{"type":"log","callId":"call@8","time":16317.244,"message":"← 200 OK"}
+{"type":"log","callId":"call@8","time":16317.25,"message":"  vary: Origin"}
+{"type":"log","callId":"call@8","time":16317.253,"message":"  date: Sat, 16 May 2026 18:47:19 GMT"}
+{"type":"log","callId":"call@8","time":16317.255,"message":"  server: uvicorn"}
+{"type":"log","callId":"call@8","time":16317.257,"message":"  content-length: 593"}
+{"type":"log","callId":"call@8","time":16317.26,"message":"  content-type: application/json"}
+{"type":"log","callId":"call@8","time":16317.262,"message":"  connection: close"}
+{"type":"after","callId":"call@8","endTime":16317.342,"result":{"response":{"url":"http://localhost:5173/api/projects","status":200,"statusText":"OK","headers":[{"name":"Vary","value":"Origin"},{"name":"date","value":"Sat, 16 May 2026 18:47:19 GMT"},{"name":"server","value":"uvicorn"},{"name":"content-length","value":"593"},{"name":"content-type","value":"application/json"},{"name":"connection","value":"close"}],"body":"<Buffer>","fetchUid":"0d2608e0d4337039fb3c09629c8f3d8b"}}}
+{"type":"before","callId":"call@11","startTime":16318.339,"class":"APIRequestContext","method":"fetch","params":{"url":"http://localhost:5173/api/folders","method":"GET","timeout":0},"stepId":"pw:api@30"}
+{"type":"log","callId":"call@11","time":16318.584,"message":"→ GET http://localhost:5173/api/folders"}
+{"type":"log","callId":"call@11","time":16318.588,"message":"  user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.7778.96 Safari/537.36"}
+{"type":"log","callId":"call@11","time":16318.59,"message":"  accept: */*"}
+{"type":"log","callId":"call@11","time":16318.593,"message":"  accept-encoding: gzip,deflate,br"}
+{"type":"log","callId":"call@11","time":16325.047,"message":"← 200 OK"}
+{"type":"log","callId":"call@11","time":16325.052,"message":"  vary: Origin"}
+{"type":"log","callId":"call@11","time":16325.055,"message":"  date: Sat, 16 May 2026 18:47:19 GMT"}
+{"type":"log","callId":"call@11","time":16325.057,"message":"  server: uvicorn"}
+{"type":"log","callId":"call@11","time":16325.059,"message":"  content-length: 112"}
+{"type":"log","callId":"call@11","time":16325.061,"message":"  content-type: application/json"}
+{"type":"log","callId":"call@11","time":16325.062,"message":"  connection: close"}
+{"type":"after","callId":"call@11","endTime":16325.096,"result":{"response":{"url":"http://localhost:5173/api/folders","status":200,"statusText":"OK","headers":[{"name":"Vary","value":"Origin"},{"name":"date","value":"Sat, 16 May 2026 18:47:19 GMT"},{"name":"server","value":"uvicorn"},{"name":"content-length","value":"112"},{"name":"content-type","value":"application/json"},{"name":"connection","value":"close"}],"body":"<Buffer>","fetchUid":"464e91e0fc4250e8fe6dbf03c4834fc0"}}}
