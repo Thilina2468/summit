@@ -73,6 +73,32 @@ Likely features as the project grows:
 
 When a framework is picked, drop it in under `src/` and update this section.
 
+## Storage & chunk retention
+
+Meeting audio is uploaded in chunks via `POST /api/upload-chunk` and stored at:
+
+```
+meetings/{meetingId}/chunks/chunk-{N}.webm   ← raw MediaRecorder chunks
+meetings/{meetingId}/audio.webm              ← merged audio (canonical)
+```
+
+`POST /api/finalize` concatenates the chunks into `audio.webm`, sets the meeting's `audioKey`, and runs the processing pipeline. The raw chunks are intentionally **not** deleted on the application side — they stay around as a recovery artefact in case the merged file is ever found to be corrupted.
+
+For Cloudflare R2 deployments, retention is enforced by a bucket lifecycle rule that expires raw chunks after 15 days while leaving merged audio and downstream artefacts untouched. Configure once per bucket:
+
+```bash
+# Via Wrangler (preferred):
+wrangler r2 bucket lifecycle add summit-audio \
+  --id expire-meeting-chunks \
+  --prefix "meetings/" \
+  --suffix "/chunks/" \
+  --expire-days 15
+```
+
+Or via the Cloudflare dashboard → R2 → bucket → Settings → Object Lifecycle Rules: match prefix `meetings/` and suffix `/chunks/`, action **Delete**, age **15 days**.
+
+Local dev uses the filesystem provider (`.data/storage/`) and does not auto-expire chunks — they accumulate until you clear `.data/storage/` manually.
+
 ## License
 
 MIT — see [`LICENSE`](./LICENSE).

@@ -5,17 +5,20 @@ export default defineConfig({
   test: {
     globals: false,
     environment: "node",
-    include: ["tests/**/*.test.ts", "src/**/*.test.ts"],
+    include: ["tests/**/*.test.ts", "lib/**/*.test.ts"],
+    // Disable CSS/PostCSS processing — Vitest is for backend/util tests here,
+    // and the Tailwind PostCSS plugin would otherwise load and fail the run.
+    css: false,
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "lcov"],
-      include: ["src/**/*.ts"],
-      exclude: ["src/**/*.test.ts", "src/**/types.ts"],
+      include: ["lib/**/*.ts", "db/**/*.ts"],
+      exclude: ["**/*.test.ts", "**/types.ts", "**/*.d.ts"],
     },
   },
   resolve: {
     alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
+      "@": fileURLToPath(new URL("./", import.meta.url)),
       "@tests": fileURLToPath(new URL("./tests", import.meta.url)),
     },
   },

@@ -1,5 +1,5 @@
-import type { StorageProvider } from './index';
-import { env } from '@/lib/env';
+import type { StorageProvider } from "./index";
+import { env } from "@/lib/env";
 
 export class R2StorageProvider implements StorageProvider {
   private endpoint: string;
@@ -13,10 +13,10 @@ export class R2StorageProvider implements StorageProvider {
   async put(key: string, data: Buffer): Promise<void> {
     const url = `${this.endpoint}/${this.bucket}/${key}`;
     const res = await fetch(url, {
-      method: 'PUT',
+      method: "PUT",
       headers: {
         Authorization: `Bearer ${env.R2_ACCESS_KEY_ID}:${env.R2_SECRET_ACCESS_KEY}`,
-        'Content-Type': 'application/octet-stream',
+        "Content-Type": "application/octet-stream",
       },
       body: data,
     });
@@ -43,10 +43,19 @@ export class R2StorageProvider implements StorageProvider {
   async delete(key: string): Promise<void> {
     const url = `${this.endpoint}/${this.bucket}/${key}`;
     await fetch(url, {
-      method: 'DELETE',
+      method: "DELETE",
       headers: {
         Authorization: `Bearer ${env.R2_ACCESS_KEY_ID}:${env.R2_SECRET_ACCESS_KEY}`,
       },
     });
+  }
+
+  async list(_prefix: string): Promise<string[]> {
+    // TODO: implement S3 ListObjectsV2 with SigV4 signing.
+    // Tracked alongside the broader "wire R2 with proper SigV4" follow-up — the
+    // existing put/get/getSignedUrl methods in this file are also MVP stubs
+    // (Bearer auth is not how R2/S3 actually authenticates), so list() is left
+    // in the same state until all R2 methods can be done together.
+    throw new Error("R2StorageProvider.list is not implemented yet");
   }
 }
