@@ -19,7 +19,7 @@ services:
     volumes:
       - ./api/app:/app/app
       - ./api/tests:/app/tests
-      - api-data:/app/data
+      - ./api/data:/app/data
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     depends_on:
       mongo:
@@ -69,6 +69,5 @@ services:
       start_period: 5s
 
 volumes:
-  api-data:
   mongo-data:
   redis-data:
