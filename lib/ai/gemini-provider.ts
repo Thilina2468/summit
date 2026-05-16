@@ -143,7 +143,7 @@ Return JSON: { "segments": [{ "startMs": number, "endMs": number, "speaker": str
   }
 
   async extractDecisions(segments: TranscriptSegment[]): Promise<ExtractedDecision[]> {
-    const raw = await generate('pro', extractDecisionsPrompt(segments), { temperature: 0 });
+    const raw = await generate('flash', extractDecisionsPrompt(segments), { temperature: 0 });
     const parsed = parseJSON(raw, { decisions: [] });
     return (parsed as { decisions: ExtractedDecision[] }).decisions ?? [];
   }
@@ -152,13 +152,13 @@ Return JSON: { "segments": [{ "startMs": number, "endMs": number, "speaker": str
     segments: TranscriptSegment[],
     speakers: string[],
   ): Promise<ExtractedActionItem[]> {
-    const raw = await generate('pro', extractActionItemsPrompt(segments, speakers), { temperature: 0 });
+    const raw = await generate('flash', extractActionItemsPrompt(segments, speakers), { temperature: 0 });
     const parsed = parseJSON(raw, { actionItems: [] });
     return (parsed as { actionItems: ExtractedActionItem[] }).actionItems ?? [];
   }
 
   async extractHighlights(segments: TranscriptSegment[]): Promise<ExtractedHighlight[]> {
-    const raw = await generate('pro', extractHighlightsPrompt(segments), { temperature: 0 });
+    const raw = await generate('flash', extractHighlightsPrompt(segments), { temperature: 0 });
     const parsed = parseJSON(raw, { highlights: [] });
     return (parsed as { highlights: ExtractedHighlight[] }).highlights ?? [];
   }
@@ -204,7 +204,7 @@ Return JSON: { "segments": [{ "startMs": number, "endMs": number, "speaker": str
     newEntities: MeetingEntities,
     context: string[],
   ): Promise<string> {
-    return generate('pro', updateMasterPrompt(oldMaster, JSON.stringify(newEntities), context), {
+    return generate('flash', updateMasterPrompt(oldMaster, JSON.stringify(newEntities), context), {
       temperature: 0.3,
     });
   }

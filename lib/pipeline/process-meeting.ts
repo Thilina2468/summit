@@ -155,7 +155,7 @@ export async function processMeeting(
       });
     }
 
-    await recordAICall({ feature: 'extract_decisions', model: provider.name === 'gemini' ? 'gemini-2.5-pro' : 'qwen3:8b', latencyMs: decMs, meetingId });
+    await recordAICall({ feature: 'extract_decisions', model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: decMs, meetingId });
 
     // ── Step 7: Action item extraction ──
     onProgress?.('extracting_actions');
@@ -176,7 +176,7 @@ export async function processMeeting(
       });
     }
 
-    await recordAICall({ feature: 'extract_actions', model: provider.name === 'gemini' ? 'gemini-2.5-pro' : 'qwen3:8b', latencyMs: actMs, meetingId });
+    await recordAICall({ feature: 'extract_actions', model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: actMs, meetingId });
 
     // ── Step 8: Highlight extraction ──
     onProgress?.('extracting_highlights');
@@ -194,7 +194,7 @@ export async function processMeeting(
       });
     }
 
-    await recordAICall({ feature: 'extract_highlights', model: provider.name === 'gemini' ? 'gemini-2.5-pro' : 'qwen3:8b', latencyMs: hlMs, meetingId });
+    await recordAICall({ feature: 'extract_highlights', model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: hlMs, meetingId });
 
     // ── Step 9: Blocker detection ──
     onProgress?.('detecting_blockers');
@@ -324,7 +324,7 @@ export async function processMeeting(
       content: newMaster,
     });
 
-    await recordAICall({ feature: 'update_master', model: provider.name === 'gemini' ? 'gemini-2.5-pro' : 'qwen3:8b', latencyMs: masterMs, meetingId });
+    await recordAICall({ feature: 'update_master', model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: masterMs, meetingId });
 
     // ── Step 15: PII redaction ──
     onProgress?.('redacting_pii');
