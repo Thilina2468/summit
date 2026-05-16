@@ -15,3 +15,9 @@ yarn.lock
 *.min.js
 *.min.css
 .github/CODEOWNERS
+
+# Python — handled by ruff format
+api/
+
+# Rust — handled by rustfmt
+desktop/src-tauri/
