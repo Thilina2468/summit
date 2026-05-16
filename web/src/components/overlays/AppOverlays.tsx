@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, Dispatch, SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, Dispatch, KeyboardEvent as ReactKeyboardEvent, SetStateAction } from "react";
 
 import { useLiveRecorder } from "@/lib/live-recorder";
-import type { Meeting, Project, Segment } from "@/types";
+import { search as searchApi } from "@/lib/api";
+import type { Meeting, Project, SearchResult, Segment } from "@/types";
 import type { Theme } from "@/hooks/use-theme";
 import {
   Bell,
@@ -46,6 +47,28 @@ interface SearchDialogProps {
   projects: Project[];
   meetings: Meeting[];
   onNavigate: (args: NavigateArgs) => void;
+  projectId?: string;
+  onNavigateToSegment?: (meetingId: string, segmentId: string) => void;
+}
+
+interface TranscriptHit {
+  result: SearchResult;
+  projectId: string;
+  projectName: string;
+}
+
+const SEARCH_DEBOUNCE_MS = 250;
+const SEARCH_CROSS_PROJECT_LIMIT = 30;
+
+function formatHitTimestamp(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
+  const ss = String(seconds % 60).padStart(2, "0");
+  return `${mm}:${ss}`;
+}
+
+function truncate(text: string, max = 140): string {
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
 
 function useEscape(open: boolean, onClose: () => void) {
@@ -75,16 +98,103 @@ export function SearchDialog({
   projects,
   meetings,
   onNavigate,
+  projectId,
+  onNavigateToSegment,
 }: SearchDialogProps) {
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [hits, setHits] = useState<TranscriptHit[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const listRef = useRef<HTMLDivElement | null>(null);
 
   useEscape(open, onClose);
 
   useEffect(() => {
-    if (open) setQuery("");
+    if (!open) return;
+    setQuery("");
+    setDebouncedQuery("");
+    setHits([]);
+    setActiveIndex(0);
   }, [open]);
 
-  const groups = useMemo(() => {
+  // Debounce the input.
+  useEffect(() => {
+    const handle = window.setTimeout(() => setDebouncedQuery(query.trim()), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(handle);
+  }, [query]);
+
+  const isCrossProject = !projectId;
+  const projectName = useCallback(
+    (id: string) => projects.find((project) => project.id === id)?.name ?? "Project",
+    [projects],
+  );
+
+  // Run API search when debounced query changes.
+  useEffect(() => {
+    if (!open) return;
+    const q = debouncedQuery;
+    if (!q) {
+      setHits([]);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+
+    const runSearch = async () => {
+      try {
+        if (projectId) {
+          const results = await searchApi(projectId, q);
+          if (cancelled) return;
+          setHits(
+            results.map((result) => ({
+              result,
+              projectId,
+              projectName: projectName(projectId),
+            })),
+          );
+        } else {
+          if (projects.length === 0) {
+            setHits([]);
+            return;
+          }
+          const perProject = await Promise.all(
+            projects.map(async (project) => {
+              try {
+                const results = await searchApi(project.id, q);
+                return results.map((result) => ({
+                  result,
+                  projectId: project.id,
+                  projectName: project.name,
+                }));
+              } catch {
+                return [] as TranscriptHit[];
+              }
+            }),
+          );
+          if (cancelled) return;
+          const flat = perProject
+            .flat()
+            .sort((a, b) => b.result.score - a.result.score)
+            .slice(0, SEARCH_CROSS_PROJECT_LIMIT);
+          setHits(flat);
+        }
+      } catch {
+        if (!cancelled) setHits([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void runSearch();
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedQuery, open, projectId, projectName, projects]);
+
+  const localGroups = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filter = (value: string) => !q || value.toLowerCase().includes(q);
 
@@ -135,24 +245,92 @@ export function SearchDialog({
         items: group.items.filter((item) => filter(item.name) || filter(item.sub)),
       }))
       .filter((group) => group.items.length > 0);
-  }, [meetings, onToggleTheme, projects, query, theme]);
+  }, [meetings, projects, query, theme]);
+
+  // Build a flat list of selectable items so arrow keys can traverse them.
+  type Selectable =
+    | { kind: "local"; id: string }
+    | { kind: "hit"; hit: TranscriptHit };
+
+  const flatItems = useMemo<Selectable[]>(() => {
+    const local: Selectable[] = localGroups.flatMap((group) =>
+      group.items.map((item) => ({ kind: "local", id: item.id })),
+    );
+    const transcript: Selectable[] = hits.map((hit) => ({ kind: "hit", hit }));
+    return [...transcript, ...local];
+  }, [hits, localGroups]);
+
+  // Keep activeIndex within bounds when the item list changes.
+  useEffect(() => {
+    if (activeIndex >= flatItems.length) setActiveIndex(0);
+  }, [activeIndex, flatItems.length]);
+
+  // Scroll the active item into view.
+  useEffect(() => {
+    const container = listRef.current;
+    if (!container) return;
+    const el = container.querySelector<HTMLElement>(`[data-search-index="${activeIndex}"]`);
+    if (el) el.scrollIntoView({ block: "nearest" });
+  }, [activeIndex]);
+
+  const handleSelectLocal = useCallback(
+    (id: string) => {
+      if (id === "new-project") onNewProject();
+      else if (id === "start-meeting") onStartMeeting();
+      else if (id === "toggle-theme") onToggleTheme();
+      else if (id === "page:dashboard") onNavigate({ route: "dashboard", projectId: projects[0]?.id });
+      else if (id === "page:summit") onNavigate({ route: "summit", projectId: projects[0]?.id });
+      else if (id === "page:meetings") onNavigate({ route: "meetings", projectId: projects[0]?.id });
+      else if (id.startsWith("project:"))
+        onNavigate({ route: "dashboard", projectId: id.slice("project:".length) });
+      else if (id.startsWith("meeting:")) {
+        const meeting = meetings.find((item) => item.id === id.slice("meeting:".length));
+        if (meeting) onNavigate({ route: "meeting", meetingId: meeting.id, projectId: meeting.project_id });
+      }
+      onClose();
+    },
+    [meetings, onClose, onNavigate, onNewProject, onStartMeeting, onToggleTheme, projects],
+  );
+
+  const handleSelectHit = useCallback(
+    (hit: TranscriptHit) => {
+      if (onNavigateToSegment) {
+        onNavigateToSegment(hit.result.meeting_id, hit.result.id);
+      } else {
+        onNavigate({ route: "meeting", meetingId: hit.result.meeting_id, projectId: hit.projectId });
+      }
+      onClose();
+    },
+    [onClose, onNavigate, onNavigateToSegment],
+  );
+
+  const selectActive = useCallback(() => {
+    const item = flatItems[activeIndex];
+    if (!item) return;
+    if (item.kind === "hit") handleSelectHit(item.hit);
+    else handleSelectLocal(item.id);
+  }, [activeIndex, flatItems, handleSelectHit, handleSelectLocal]);
+
+  const handleInputKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      if (flatItems.length === 0) return;
+      setActiveIndex((index) => (index + 1) % flatItems.length);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      if (flatItems.length === 0) return;
+      setActiveIndex((index) => (index - 1 + flatItems.length) % flatItems.length);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      selectActive();
+    }
+  };
 
   if (!open) return null;
 
-  const handleSelect = (id: string) => {
-    if (id === "new-project") onNewProject();
-    else if (id === "start-meeting") onStartMeeting();
-    else if (id === "toggle-theme") onToggleTheme();
-    else if (id === "page:dashboard") onNavigate({ route: "dashboard", projectId: projects[0]?.id });
-    else if (id === "page:summit") onNavigate({ route: "summit", projectId: projects[0]?.id });
-    else if (id === "page:meetings") onNavigate({ route: "meetings", projectId: projects[0]?.id });
-    else if (id.startsWith("project:")) onNavigate({ route: "dashboard", projectId: id.slice("project:".length) });
-    else if (id.startsWith("meeting:")) {
-      const meeting = meetings.find((item) => item.id === id.slice("meeting:".length));
-      if (meeting) onNavigate({ route: "meeting", meetingId: meeting.id, projectId: meeting.project_id });
-    }
-    onClose();
-  };
+  const hasQuery = debouncedQuery.length > 0;
+  const showEmptyState = hasQuery && !loading && hits.length === 0 && localGroups.length === 0;
+  let runningIndex = 0;
 
   return (
     <div className="search-backdrop" onClick={onClose}>
@@ -165,36 +343,97 @@ export function SearchDialog({
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search projects, meetings, or run a command…"
+            onKeyDown={handleInputKeyDown}
+            placeholder="Search transcripts, projects, meetings…"
           />
+          {loading ? <span className="search-loading" style={searchLoadingStyle} aria-label="Searching" /> : null}
           <span className="esc">ESC</span>
         </div>
 
-        <div className="search-body">
-          {groups.length === 0 ? (
-            <div style={{ padding: 32, textAlign: "center", color: "hsl(var(--muted-foreground))", font: '450 13px/1.4 Inter' }}>
-              No results for “{query}”
+        <div className="search-body" ref={listRef}>
+          {hits.length > 0 ? (
+            <div>
+              <div className="search-group">
+                Transcript matches{loading ? " · searching…" : ""}
+              </div>
+              {hits.map((hit) => {
+                const index = runningIndex++;
+                const isActive = index === activeIndex;
+                return (
+                  <button
+                    key={`hit:${hit.result.id}`}
+                    type="button"
+                    data-search-index={index}
+                    className={`search-item search-result${isActive ? " active" : ""}`}
+                    style={searchResultStyle}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => handleSelectHit(hit)}
+                  >
+                    <span className="ico">
+                      <Doc size={14} />
+                    </span>
+                    <span className="name" style={searchResultNameStyle}>
+                      <span style={searchResultSpeakerStyle}>{hit.result.speaker || "Speaker"}</span>
+                      <span style={searchResultDotStyle}>·</span>
+                      <span style={searchResultTimeStyle}>{formatHitTimestamp(hit.result.start_ms)}</span>
+                      {isCrossProject ? (
+                        <span style={searchResultBadgeStyle}>{hit.projectName}</span>
+                      ) : null}
+                    </span>
+                    <span className="sub" style={searchResultTextStyle}>
+                      {truncate(hit.result.text)}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          ) : (
-            groups.map((group) => (
-              <div key={group.group}>
-                <div className="search-group">{group.group}</div>
-                {group.items.map((item) => (
-                  <button key={item.id} className="search-item" onClick={() => handleSelect(item.id)}>
+          ) : null}
+
+          {hasQuery && !loading && hits.length === 0 && localGroups.length > 0 ? (
+            <div style={searchNoHitsStyle}>No transcript matches for “{debouncedQuery}”.</div>
+          ) : null}
+
+          {localGroups.map((group) => (
+            <div key={group.group}>
+              <div className="search-group">{group.group}</div>
+              {group.items.map((item) => {
+                const index = runningIndex++;
+                const isActive = index === activeIndex;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-search-index={index}
+                    className={`search-item${isActive ? " active" : ""}`}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => handleSelectLocal(item.id)}
+                  >
                     <span className="ico">{item.icon}</span>
                     <span className="name">{item.name}</span>
                     <span className="sub">{item.sub}</span>
                   </button>
-                ))}
-              </div>
-            ))
-          )}
+                );
+              })}
+            </div>
+          ))}
+
+          {showEmptyState ? (
+            <div style={searchEmptyStyle}>No results for “{debouncedQuery}”</div>
+          ) : null}
+
+          {!hasQuery && hits.length === 0 && localGroups.length === 0 ? (
+            <div style={searchEmptyStyle}>Type to search transcripts, projects, and meetings.</div>
+          ) : null}
         </div>
 
         <div className="search-foot">
           <div className="hints">
             <span className="hint">
-              <span className="kbd">⌘K</span> open
+              <span className="kbd">↑</span>
+              <span className="kbd">↓</span> navigate
+            </span>
+            <span className="hint">
+              <span className="kbd">↵</span> select
             </span>
             <span className="hint">
               <span className="kbd">esc</span> close
@@ -206,6 +445,86 @@ export function SearchDialog({
     </div>
   );
 }
+
+const searchLoadingStyle: CSSProperties = {
+  width: 12,
+  height: 12,
+  borderRadius: "50%",
+  border: "2px solid hsl(var(--muted-foreground) / 0.25)",
+  borderTopColor: "hsl(var(--muted-foreground))",
+  animation: "spin 0.8s linear infinite",
+  marginRight: 8,
+};
+
+const searchResultStyle: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "auto 1fr",
+  gridTemplateRows: "auto auto",
+  rowGap: 2,
+  columnGap: 10,
+  alignItems: "start",
+  textAlign: "left",
+};
+
+const searchResultNameStyle: CSSProperties = {
+  gridColumn: 2,
+  display: "flex",
+  alignItems: "center",
+  gap: 6,
+  fontWeight: 550,
+};
+
+const searchResultSpeakerStyle: CSSProperties = {
+  color: "hsl(var(--foreground))",
+};
+
+const searchResultDotStyle: CSSProperties = {
+  color: "hsl(var(--muted-foreground))",
+};
+
+const searchResultTimeStyle: CSSProperties = {
+  fontVariantNumeric: "tabular-nums",
+  color: "hsl(var(--muted-foreground))",
+  fontSize: 11,
+  fontWeight: 500,
+};
+
+const searchResultBadgeStyle: CSSProperties = {
+  marginLeft: "auto",
+  padding: "1px 8px",
+  borderRadius: 999,
+  fontSize: 10,
+  fontWeight: 600,
+  letterSpacing: 0.2,
+  textTransform: "uppercase",
+  background: "hsl(var(--muted) / 0.6)",
+  color: "hsl(var(--muted-foreground))",
+};
+
+const searchResultTextStyle: CSSProperties = {
+  gridColumn: 2,
+  color: "hsl(var(--muted-foreground))",
+  fontSize: 12.5,
+  lineHeight: 1.45,
+  whiteSpace: "normal",
+  overflow: "hidden",
+  display: "-webkit-box",
+  WebkitLineClamp: 2,
+  WebkitBoxOrient: "vertical",
+};
+
+const searchNoHitsStyle: CSSProperties = {
+  padding: "10px 16px",
+  font: "450 12px/1.4 Inter, sans-serif",
+  color: "hsl(var(--muted-foreground))",
+};
+
+const searchEmptyStyle: CSSProperties = {
+  padding: 32,
+  textAlign: "center",
+  color: "hsl(var(--muted-foreground))",
+  font: "450 13px/1.4 Inter, sans-serif",
+};
 
 export function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () => void }) {
   useEscape(open, onClose);

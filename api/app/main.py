@@ -40,6 +40,7 @@ app.add_middleware(
 # Register routes
 from app.routes.audio import router as audio_router
 from app.routes.chat import router as chat_router
+from app.routes.files import router as files_router
 from app.routes.finalize import router as finalize_router
 from app.routes.folders import router as folders_router
 from app.routes.generate import router as generate_router
@@ -61,6 +62,7 @@ app.include_router(stats_router)
 app.include_router(transcribe_router)
 app.include_router(voice_router)
 app.include_router(audio_router)
+app.include_router(files_router)
 
 
 @app.get("/health", tags=["meta"])

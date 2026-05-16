@@ -114,10 +114,7 @@ function FolderRow({
 
   function handleDelete() {
     setMenuOpen(false);
-    const ok = window.confirm(
-      `Delete folder "${folder.name}"? Projects and subfolders inside will move to the top level.`,
-    );
-    if (ok) onDeleteFolder(folder.id);
+    onDeleteFolder(folder.id);
   }
 
   return (

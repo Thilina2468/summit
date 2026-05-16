@@ -193,6 +193,9 @@ export function App() {
     openNewProject: () => setNewProjectOpen(true),
     startRecording: () => setStartMeetingOpen(true),
     toast: openToast,
+    refresh: () => {
+      void refreshData();
+    },
     project: selectedProject,
     meeting: selectedMeeting,
     projects,
@@ -235,10 +238,15 @@ export function App() {
           onStartMeeting={() => setStartMeetingOpen(true)}
           projects={projects}
           meetings={meetings}
+          projectId={selectedProjectId}
           onNavigate={(args) => {
             if (args.route === "home") navigate({ name: "home" });
             else if (args.route === "meeting") navigate({ name: "meeting", meetingId: args.meetingId, projectId: args.projectId });
             else navigate({ name: args.route, projectId: args.projectId });
+          }}
+          onNavigateToSegment={(meetingId) => {
+            const meeting = meetings.find((item) => item.id === meetingId);
+            navigate({ name: "meeting", meetingId, projectId: meeting?.project_id });
           }}
         />
         <NotificationsPopover open={notificationsOpen} onClose={() => setNotificationsOpen(false)} />

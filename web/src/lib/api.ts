@@ -179,6 +179,38 @@ export async function* voiceStream(
   }
 }
 
+// ── Voice (single-shot, full TTS round-trip) ──
+export interface VoiceFullResponse {
+  transcription: string;
+  answer: string;
+  audio_base64: string;
+}
+
+export async function voiceFull(
+  projectId: string,
+  blob: Blob,
+  voice = "troy",
+): Promise<VoiceFullResponse> {
+  const form = new FormData();
+  form.append("project_id", projectId);
+  form.append("voice", voice);
+  const ext = blob.type.includes("mp4") ? "m4a" : "webm";
+  form.append("audio", blob, `recording.${ext}`);
+
+  const res = await fetch(url("/voice/full"), { method: "POST", body: form });
+  if (!res.ok) {
+    let detail = "";
+    try {
+      const body = (await res.json()) as { detail?: unknown };
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      // body wasn't JSON
+    }
+    throw new Error(detail || `Voice (full) failed: ${res.status}`);
+  }
+  return (await res.json()) as VoiceFullResponse;
+}
+
 // ── Live transcription ──
 function pickAudioExt(blob: Blob): string {
   const t = blob.type;
@@ -266,6 +298,22 @@ export async function generateDoc(
     );
   }
   return (await res.json()) as GeneratedDoc;
+}
+
+// ── Files / master document ──
+export interface MasterDoc {
+  id: string;
+  title: string;
+  content: string;
+  version: number;
+  created_at: string;
+}
+
+export async function getMasterDoc(projectId: string): Promise<MasterDoc | null> {
+  const res = await fetch(url(`/projects/${projectId}/master`));
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`GET /projects/${projectId}/master → ${res.status}`);
+  return (await res.json()) as MasterDoc;
 }
 
 // ── Stats ──

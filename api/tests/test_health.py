@@ -1,19 +1,22 @@
-from fastapi.testclient import TestClient
+"""Health + root endpoint checks against the live API."""
 
-from app.main import app
+from __future__ import annotations
 
-client = TestClient(app)
+import httpx
+import pytest
 
 
-def test_health_returns_ok() -> None:
-    response = client.get("/health")
-    assert response.status_code == 200
-    body = response.json()
+@pytest.mark.asyncio
+async def test_health_returns_ok(client: httpx.AsyncClient) -> None:
+    resp = await client.get("/health")
+    assert resp.status_code == 200
+    body = resp.json()
     assert body["status"] == "ok"
     assert "version" in body
 
 
-def test_root() -> None:
-    response = client.get("/")
-    assert response.status_code == 200
-    assert response.json()["name"] == "summit"
+@pytest.mark.asyncio
+async def test_root(client: httpx.AsyncClient) -> None:
+    resp = await client.get("/")
+    assert resp.status_code == 200
+    assert resp.json()["name"] == "summit"

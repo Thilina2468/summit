@@ -1,10 +1,20 @@
-"""Groq-powered AI provider — Llama 3.3 70B + Whisper + Gemini embeddings."""
+"""Groq-powered AI provider — Llama 3.3 70B + Whisper + Gemini embeddings.
+
+Every external AI call is timed and logged into Mongo's `ai_calls` collection
+via `_log_ai_call`. Token counts are extracted best-effort from the SDK
+response; extraction failures must NEVER raise. Cost is left at $0.00
+because Groq's current free tier carries no per-token charge — populate
+when we move to a paid provider.
+"""
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import math
 import re
+import time
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -22,12 +32,31 @@ from app.ai.provider import (
     MeetingEntities,
     TranscriptResult,
     TranscriptSegment,
+    TTSError,
 )
 from app.config import get_settings
+from app.ids import ai_call_id
+
+log = logging.getLogger(__name__)
 
 SMART = "llama-3.3-70b-versatile"
 FAST = "llama-3.1-8b-instant"
 WHISPER = "whisper-large-v3-turbo"
+ORPHEUS = "canopylabs/orpheus-v1-english"
+
+# Embedding provider — used for the `model` field on AICall rows.
+EMBED_GEMINI = "gemini-embedding-001"
+
+# Strong refs to fire-and-forget telemetry tasks so the event loop doesn't GC
+# them mid-flight (ruff RUF006). Tasks self-discard on completion.
+_telemetry_tasks: set[asyncio.Task[None]] = set()
+
+
+def _spawn_telemetry(coro: Any) -> None:
+    """Fire-and-forget an awaitable while keeping a strong reference."""
+    task = asyncio.create_task(coro)
+    _telemetry_tasks.add(task)
+    task.add_done_callback(_telemetry_tasks.discard)
 
 
 def _client() -> Groq:
@@ -46,7 +75,97 @@ def _parse_json(text: str, fallback: Any = None) -> Any:
         return fallback or {}
 
 
-async def _chat(model: str, system: str, user: str, *, temp: float = 0.3, json_mode: bool = False) -> str:
+def _extract_usage(res: Any) -> tuple[int, int, int]:
+    """Return (input_tokens, output_tokens, cached_tokens) best-effort.
+
+    Groq chat completions return `usage.prompt_tokens` /
+    `usage.completion_tokens`. Some SDK builds also expose
+    `prompt_tokens_details.cached_tokens`. Newer Anthropic-style fields
+    (`input_tokens` / `output_tokens`) are also tolerated. Any failure
+    returns zeros — telemetry must never break the request path.
+    """
+    try:
+        usage = getattr(res, "usage", None)
+        if usage is None:
+            return 0, 0, 0
+        as_dict: dict[str, Any] = {}
+        if hasattr(usage, "model_dump"):
+            as_dict = usage.model_dump() or {}
+        elif hasattr(usage, "to_dict"):
+            as_dict = usage.to_dict() or {}
+        else:
+            as_dict = {
+                k: getattr(usage, k, None)
+                for k in (
+                    "prompt_tokens",
+                    "completion_tokens",
+                    "total_tokens",
+                    "input_tokens",
+                    "output_tokens",
+                    "prompt_tokens_details",
+                )
+            }
+        input_tokens = int(as_dict.get("prompt_tokens") or as_dict.get("input_tokens") or 0)
+        output_tokens = int(as_dict.get("completion_tokens") or as_dict.get("output_tokens") or 0)
+        cached_tokens = 0
+        details = as_dict.get("prompt_tokens_details")
+        if isinstance(details, dict):
+            cached_tokens = int(details.get("cached_tokens") or 0)
+        return input_tokens, output_tokens, cached_tokens
+    except Exception:
+        return 0, 0, 0
+
+
+async def _log_ai_call(
+    feature: str,
+    model: str,
+    *,
+    input_tokens: int = 0,
+    output_tokens: int = 0,
+    cached_tokens: int = 0,
+    latency_ms: int = 0,
+    meeting_id: str | None = None,
+) -> None:
+    """Persist a single AI invocation into the `ai_calls` collection.
+
+    Cost is fixed at 0.0 — Groq's current free tier has no per-token charge.
+    Failures (Mongo not connected, e.g. during unit tests) are swallowed
+    after logging a warning. Telemetry must never break the caller.
+    """
+    try:
+        # Local import: don't pull Mongo into the import graph of code paths
+        # that construct the provider but never invoke it.
+        from app.db.models import AICall
+        from app.db.mongo import get_db
+
+        doc = AICall(
+            _id=ai_call_id(),
+            feature=feature,
+            model=model,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cached_tokens=cached_tokens,
+            cost_usd=0.0,
+            latency_ms=latency_ms,
+            meeting_id=meeting_id,
+        )
+        db = get_db()
+        await db.ai_calls.insert_one(doc.model_dump(by_alias=True))
+    except Exception as exc:
+        log.warning("ai_calls insert failed for feature=%s: %s", feature, exc)
+
+
+async def _chat(
+    model: str,
+    system: str,
+    user: str,
+    *,
+    feature: str,
+    temp: float = 0.3,
+    json_mode: bool = False,
+    meeting_id: str | None = None,
+) -> str:
+    started = time.time()
     try:
         c = _client()
         kw: dict[str, Any] = {}
@@ -58,16 +177,36 @@ async def _chat(model: str, system: str, user: str, *, temp: float = 0.3, json_m
             temperature=temp,
             **kw,
         )
+        latency_ms = int((time.time() - started) * 1000)
+        in_tok, out_tok, cached = _extract_usage(res)
+        await _log_ai_call(
+            feature,
+            model,
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            cached_tokens=cached,
+            latency_ms=latency_ms,
+            meeting_id=meeting_id,
+        )
         return res.choices[0].message.content or ""
     except Exception:
         # Dev fallback: keep pipeline running even when Groq auth is unavailable.
+        latency_ms = int((time.time() - started) * 1000)
+        await _log_ai_call(
+            f"{feature}.error",
+            model,
+            latency_ms=latency_ms,
+            meeting_id=meeting_id,
+        )
         return "{}" if json_mode else ""
 
 
 class GroqProvider(AIProvider):
     name = "groq"
 
-    async def transcribe(self, audio: bytes, mime_type: str) -> TranscriptResult:
+    async def transcribe(
+        self, audio: bytes, mime_type: str, meeting_id: str | None = None
+    ) -> TranscriptResult:
         if not audio:
             # Fixture fallback
             import pathlib
@@ -103,6 +242,7 @@ class GroqProvider(AIProvider):
             f.write(audio)
             tmp = f.name
 
+        started = time.time()
         try:
             with open(tmp, "rb") as audio_file:
                 res = c.audio.transcriptions.create(
@@ -111,7 +251,8 @@ class GroqProvider(AIProvider):
                     response_format="verbose_json",
                     timestamp_granularities=["segment"],
                 )
-            segs = []
+            latency_ms = int((time.time() - started) * 1000)
+            segs: list[TranscriptSegment] = []
             for i, seg in enumerate(getattr(res, "segments", []) or []):
                 segs.append(
                     TranscriptSegment(
@@ -121,10 +262,20 @@ class GroqProvider(AIProvider):
                         text=seg["text"].strip(),
                     )
                 )
+            # Whisper has no token usage — use audio duration (ms) as a coarse
+            # workload proxy so cost dashboards can still sum it.
+            duration_ms = segs[-1].end_ms if segs else 0
+            await _log_ai_call(
+                "transcribe",
+                WHISPER,
+                input_tokens=duration_ms,
+                latency_ms=latency_ms,
+                meeting_id=meeting_id,
+            )
             return TranscriptResult(
                 segments=segs,
                 language=getattr(res, "language", "en") or "en",
-                duration_ms=segs[-1].end_ms if segs else 0,
+                duration_ms=duration_ms,
             )
         finally:
             os.unlink(tmp)
@@ -133,6 +284,7 @@ class GroqProvider(AIProvider):
         # Use Gemini embeddings (free, separate quota)
         s = get_settings()
         if s.gemini_api_key:
+            started = time.time()
             try:
                 from google import genai
 
@@ -142,18 +294,34 @@ class GroqProvider(AIProvider):
                     contents=[{"parts": [{"text": t}]} for t in texts],
                     config={"task_type": "RETRIEVAL_DOCUMENT", "output_dimensionality": 768},
                 )
-                vecs = []
+                vecs: list[list[float]] = []
                 for e in res.embeddings or []:
                     v = list(e.values or [])
                     norm = math.sqrt(sum(x * x for x in v))
                     vecs.append([x / norm for x in v] if norm > 0 else v)
+                latency_ms = int((time.time() - started) * 1000)
+                # Gemini REST API doesn't surface a token count for embeds —
+                # estimate from characters (~4 chars/token rule of thumb).
+                total_chars = sum(len(t) for t in texts)
+                await _log_ai_call(
+                    "embed",
+                    EMBED_GEMINI,
+                    input_tokens=total_chars // 4,
+                    latency_ms=latency_ms,
+                )
                 return vecs
-            except Exception:
-                pass
+            except Exception as exc:
+                latency_ms = int((time.time() - started) * 1000)
+                await _log_ai_call(
+                    "embed.error",
+                    EMBED_GEMINI,
+                    latency_ms=latency_ms,
+                )
+                log.warning("Gemini embedding failed, falling back to hash: %s", exc)
 
-        # Fallback: hash-based embeddings
+        # Fallback: hash-based embeddings (no external call → no telemetry).
         dim = 768
-        result = []
+        result: list[list[float]] = []
         for text in texts:
             vec = [0.0] * dim
             for word in text.lower().split():
@@ -170,9 +338,10 @@ class GroqProvider(AIProvider):
             prompts.extract_decisions(segments),
             json_mode=True,
             temp=0,
+            feature="extract_decisions",
         )
         data = _parse_json(raw, {"decisions": []})
-        out = []
+        out: list[ExtractedDecision] = []
         for d in data.get("decisions", []):
             out.append(
                 ExtractedDecision(
@@ -201,9 +370,10 @@ class GroqProvider(AIProvider):
             prompts.extract_action_items(segments, speakers),
             json_mode=True,
             temp=0,
+            feature="extract_action_items",
         )
         data = _parse_json(raw, {"actionItems": []})
-        out = []
+        out: list[ExtractedActionItem] = []
         for a in data.get("actionItems", []):
             ev = a.get("evidence", {})
             out.append(
@@ -227,6 +397,7 @@ class GroqProvider(AIProvider):
             prompts.extract_highlights(segments),
             json_mode=True,
             temp=0,
+            feature="extract_highlights",
         )
         data = _parse_json(raw, {"highlights": []})
         return [
@@ -246,12 +417,19 @@ class GroqProvider(AIProvider):
             prompts.classify_topics(segments),
             json_mode=True,
             temp=0,
+            feature="classify_topics",
         )
         data = _parse_json(raw, {"topics": []})
         return data.get("topics", [])
 
     async def summarize(self, segments: list[TranscriptSegment], flavor: str) -> str:
-        out = await _chat(FAST, "Summarize meetings.", prompts.summarize(segments, flavor), temp=0.3)
+        out = await _chat(
+            FAST,
+            "Summarize meetings.",
+            prompts.summarize(segments, flavor),
+            temp=0.3,
+            feature="summarize",
+        )
         if out.strip():
             return out
         if flavor == "short":
@@ -270,6 +448,7 @@ class GroqProvider(AIProvider):
             ),
             json_mode=True,
             temp=0,
+            feature="detect_changes",
         )
         data = _parse_json(raw, {"changes": []})
         return [DetectedChange(**c) for c in data.get("changes", [])]
@@ -283,9 +462,10 @@ class GroqProvider(AIProvider):
             prompts.detect_blockers(segments, existing),
             json_mode=True,
             temp=0,
+            feature="detect_blockers",
         )
         data = _parse_json(raw, {"blockers": []})
-        out = []
+        out: list[ExtractedBlocker] = []
         for b in data.get("blockers", []):
             out.append(
                 ExtractedBlocker(
@@ -303,15 +483,24 @@ class GroqProvider(AIProvider):
             "Maintain project docs.",
             prompts.update_master(old_master, json.dumps(entities.__dict__, default=str), context),
             temp=0.3,
+            feature="update_master",
         )
         if out.strip():
             return out
         return old_master or entities.summary or "Master document unavailable (AI key missing)."
 
     async def chat_stream(self, messages: list[dict[str, str]], context: list[str]) -> AsyncIterator[str]:
+        started = time.time()
+        sys_msg = (
+            "You are Summit, an AI meeting assistant. Use context to answer with citations [seg:id].\n\nContext:\n"
+            + chr(10).join(context)
+        )
+        # Streaming responses don't surface a final `usage` object, so we
+        # log a coarse char-based proxy after the stream completes.
+        input_chars = len(sys_msg) + sum(len(m.get("content", "")) for m in messages)
+        output_chars = 0
         try:
             c = _client()
-            sys_msg = f"You are Summit, an AI meeting assistant. Use context to answer with citations [seg:id].\n\nContext:\n{chr(10).join(context)}"
             stream = c.chat.completions.create(
                 model=SMART,
                 messages=[{"role": "system", "content": sys_msg}, *messages],
@@ -321,10 +510,24 @@ class GroqProvider(AIProvider):
             for chunk in stream:
                 text = chunk.choices[0].delta.content
                 if text:
+                    output_chars += len(text)
                     yield text
         except Exception:
             fallback = "AI response unavailable (invalid API key)."
+            output_chars += len(fallback)
             yield fallback
+        finally:
+            latency_ms = int((time.time() - started) * 1000)
+            # Fire-and-forget telemetry — don't block the streaming consumer.
+            _spawn_telemetry(
+                _log_ai_call(
+                    "chat_stream",
+                    SMART,
+                    input_tokens=input_chars // 4,
+                    output_tokens=output_chars // 4,
+                    latency_ms=latency_ms,
+                )
+            )
 
     async def redact_pii(self, text: str) -> str:
         import re as _re
@@ -334,3 +537,63 @@ class GroqProvider(AIProvider):
         redacted = _re.sub(r"\b\d{3}[-.]?\d{3}[-.]?\d{4}\b", "<PHONE>", redacted)
         redacted = _re.sub(r"\b\d{3}-\d{2}-\d{4}\b", "<SSN>", redacted)
         return redacted
+
+    async def synthesize(
+        self, text: str, voice: str = "troy", meeting_id: str | None = None
+    ) -> bytes:
+        """Synthesize speech via Groq Orpheus TTS. Returns WAV bytes."""
+        cleaned = (text or "").strip()
+        if not cleaned:
+            raise TTSError("Cannot synthesize empty text")
+
+        started = time.time()
+        try:
+            c = _client()
+            # Groq SDK >=0.15 exposes `audio.speech.create`. The SDK returns
+            # an httpx response wrapper; both `.read()` (bytes) and `.content`
+            # are commonly supported. Prefer `.read()` for streaming-safe
+            # consumption and fall back to `.content` for older builds.
+            res = c.audio.speech.create(
+                model=ORPHEUS,
+                voice=voice,
+                input=cleaned,
+                response_format="wav",
+            )
+            read_fn = getattr(res, "read", None)
+            audio: bytes | None = None
+            if callable(read_fn):
+                maybe = read_fn()
+                if isinstance(maybe, bytes):
+                    audio = maybe
+            if audio is None:
+                content = getattr(res, "content", None)
+                if isinstance(content, bytes):
+                    audio = content
+            if audio is None:
+                raise TTSError("Groq TTS returned no audio bytes")
+
+            latency_ms = int((time.time() - started) * 1000)
+            await _log_ai_call(
+                "synthesize",
+                ORPHEUS,
+                input_tokens=len(cleaned),  # char count proxy for TTS workload
+                latency_ms=latency_ms,
+                meeting_id=meeting_id,
+            )
+            return audio
+        except TTSError:
+            await _log_ai_call(
+                "synthesize.error",
+                ORPHEUS,
+                latency_ms=int((time.time() - started) * 1000),
+                meeting_id=meeting_id,
+            )
+            raise
+        except Exception as exc:  # pragma: no cover — network / auth errors
+            await _log_ai_call(
+                "synthesize.error",
+                ORPHEUS,
+                latency_ms=int((time.time() - started) * 1000),
+                meeting_id=meeting_id,
+            )
+            raise TTSError(f"Groq TTS failed: {exc}") from exc

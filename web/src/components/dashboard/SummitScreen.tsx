@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { BackButton, Brand, Crumb, Topbar } from "@/components/chrome/Topbar";
 import { NavPill } from "@/components/chrome/NavPill";
@@ -6,6 +6,8 @@ import { Mic, Search, Send, Sparkle } from "@/components/chrome/Icons";
 import { Orb } from "@/components/orb/Orb";
 import type { Theme } from "@/hooks/use-theme";
 import type { Meeting, Project } from "@/types";
+import { voiceFull } from "@/lib/api";
+import { useVoiceRecorder } from "@/lib/voice";
 
 type VoiceState = "idle" | "listening" | "thinking" | "speaking";
 type Mode = "voice" | "chat";
@@ -36,6 +38,11 @@ const CANNED_EXCHANGES: Record<string, string> = {
     "Dex is drafting it. Targeting end of day tomorrow, May 15th. Three customers are waiting on it.",
 };
 
+function getErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  return "Voice request failed";
+}
+
 export function SummitScreen({
   theme,
   onToggleTheme,
@@ -50,6 +57,11 @@ export function SummitScreen({
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
+  const { recording, start, stop } = useVoiceRecorder();
+
+  const activeProjectId = projects[0]?.id;
 
   const totalMeetings = meetings.length;
   const totalProjects = projects.length;
@@ -64,7 +76,7 @@ export function SummitScreen({
     [totalProjects, totalMeetings],
   );
 
-  const submitMessage = (text: string) => {
+  const submitMessage = useCallback((text: string) => {
     const trimmed = text.trim();
     if (!trimmed) return;
 
@@ -115,7 +127,7 @@ export function SummitScreen({
         }
       }, 60);
     }, 700);
-  };
+  }, []);
 
   // Auto-scroll the transcript as new tokens stream in.
   useEffect(() => {
@@ -124,8 +136,114 @@ export function SummitScreen({
     }
   }, [messages]);
 
+  const cleanupAudio = useCallback(() => {
+    const a = audioRef.current;
+    if (a) {
+      a.pause();
+      a.src = "";
+    }
+    audioRef.current = null;
+    const url = audioUrlRef.current;
+    if (url) {
+      URL.revokeObjectURL(url);
+      audioUrlRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      cleanupAudio();
+    };
+  }, [cleanupAudio]);
+
+  const playWavFromBase64 = useCallback(
+    (b64: string) => {
+      cleanupAudio();
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], { type: "audio/wav" });
+      const objectUrl = URL.createObjectURL(blob);
+      audioUrlRef.current = objectUrl;
+      const audio = new Audio(objectUrl);
+      audioRef.current = audio;
+      const finish = () => {
+        setState("idle");
+        cleanupAudio();
+      };
+      audio.onended = finish;
+      audio.onerror = finish;
+      setState("speaking");
+      void audio.play().catch(finish);
+    },
+    [cleanupAudio],
+  );
+
+  const runVoicePipeline = useCallback(
+    async (pid: string, blob: Blob) => {
+      setState("thinking");
+      try {
+        const res = await voiceFull(pid, blob);
+        if (res.transcription) {
+          setMessages((prev) => [...prev, { role: "user", text: res.transcription }]);
+        }
+        if (res.answer) {
+          setMessages((prev) => [...prev, { role: "assistant", text: res.answer }]);
+        }
+        if (res.audio_base64) {
+          playWavFromBase64(res.audio_base64);
+        } else {
+          setState("idle");
+        }
+      } catch (err: unknown) {
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", text: `Voice error: ${getErrorMessage(err)}` },
+        ]);
+        setState("idle");
+      }
+    },
+    [playWavFromBase64],
+  );
+
+  const handleMicTap = useCallback(async () => {
+    if (!activeProjectId) {
+      // Fall back to canned text demo when no project context exists.
+      submitMessage("what did we decide about pricing");
+      return;
+    }
+    if (state === "thinking" || state === "speaking") return;
+    if (recording) {
+      try {
+        const blob = await stop();
+        setState("idle");
+        await runVoicePipeline(activeProjectId, blob);
+      } catch (err: unknown) {
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", text: `Voice error: ${getErrorMessage(err)}` },
+        ]);
+        setState("idle");
+      }
+      return;
+    }
+    try {
+      await start();
+      setState("listening");
+    } catch (err: unknown) {
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", text: `Mic error: ${getErrorMessage(err)}` },
+      ]);
+      setState("idle");
+    }
+  }, [activeProjectId, recording, runVoicePipeline, start, state, stop, submitMessage]);
+
   const active = messages.length > 0;
-  const orbActive = state === "speaking" || state === "listening";
+  const orbActive =
+    state === "speaking" || state === "listening" || state === "thinking" || recording;
 
   return (
     <div className="screen" data-screen-label="03 Summit">
@@ -203,8 +321,43 @@ export function SummitScreen({
               if (e.key === "Enter") submitMessage(input);
             }}
           />
-          <button className="btn-icon" aria-label="Voice" type="button">
+          <button
+            type="button"
+            className="btn-icon"
+            aria-label={
+              recording
+                ? "Stop recording"
+                : state === "speaking"
+                  ? "Speaking…"
+                  : state === "thinking"
+                    ? "Processing…"
+                    : "Tap to speak"
+            }
+            aria-pressed={recording}
+            onClick={handleMicTap}
+            disabled={state === "thinking" || state === "speaking"}
+            style={
+              recording
+                ? { color: "#ef4444", position: "relative" }
+                : undefined
+            }
+          >
             <Mic size={14} />
+            {recording && (
+              <span
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  top: 2,
+                  right: 2,
+                  width: 6,
+                  height: 6,
+                  borderRadius: "50%",
+                  background: "#ef4444",
+                  animation: "summit-pulse 1s ease-in-out infinite",
+                }}
+              />
+            )}
           </button>
           <button
             className="btn-icon btn-send"

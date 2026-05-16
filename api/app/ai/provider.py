@@ -92,7 +92,9 @@ class AIProvider(ABC):
     name: str = "base"
 
     @abstractmethod
-    async def transcribe(self, audio: bytes, mime_type: str) -> TranscriptResult: ...
+    async def transcribe(
+        self, audio: bytes, mime_type: str, meeting_id: str | None = None
+    ) -> TranscriptResult: ...
 
     @abstractmethod
     async def embed(self, texts: list[str]) -> list[list[float]]: ...
@@ -131,8 +133,19 @@ class AIProvider(ABC):
     @abstractmethod
     async def redact_pii(self, text: str) -> str: ...
 
+    @abstractmethod
+    async def synthesize(
+        self, text: str, voice: str = "troy", meeting_id: str | None = None
+    ) -> bytes:
+        """Synthesize speech from text. Returns WAV audio bytes."""
+        ...
+
     async def generate_recap(self, entities: MeetingEntities, tone: str = "") -> str:
         return await self.summarize([], "bullet")
+
+
+class TTSError(RuntimeError):
+    """Raised when text-to-speech synthesis fails."""
 
 
 _provider: AIProvider | None = None

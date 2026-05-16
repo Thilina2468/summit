@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApi } from "@/hooks/use-api";
 import {
+  deleteMeeting,
   getMeetingDetail,
   chatStream,
   generateDoc,
+  finalizeMeeting,
+  getMasterDoc,
   type GenerateKind,
   type GeneratedDoc,
+  type MasterDoc,
 } from "@/lib/api";
+import { ConfirmDialog } from "@/components/overlays/ConfirmDialog";
 import { Topbar, Brand, Crumb, BackButton } from "@/components/chrome/Topbar";
 import {
   Cards,
@@ -36,6 +41,11 @@ interface Props {
   onSearch: () => void;
   onNavigate: (route: string) => void;
   toast?: (message: string) => void;
+  refresh?: () => void;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 interface ChatMessage {
@@ -230,8 +240,9 @@ export function MeetingDetail({
   onSearch,
   onNavigate,
   toast,
+  refresh,
 }: Props) {
-  const { data, status } = useApi(() => getMeetingDetail(meetingId));
+  const { data, status, reload } = useApi(() => getMeetingDetail(meetingId));
 
   const [addOpen, setAddOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
@@ -242,6 +253,9 @@ export function MeetingDetail({
   const [generating, setGenerating] = useState<Partial<Record<GenerateKind, boolean>>>({});
   const [generated, setGenerated] = useState<GeneratedEntry[]>([]);
   const [viewerDoc, setViewerDoc] = useState<GeneratedEntry | null>(null);
+  const [pipelineBusy, setPipelineBusy] = useState(false);
+  const [masterBusy, setMasterBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const meeting = data?.meeting ?? null;
   const segments: Segment[] = useMemo(() => data?.segments ?? [], [data]);
@@ -342,6 +356,55 @@ export function MeetingDetail({
     }
   };
 
+  const runFullPipeline = async (): Promise<boolean> => {
+    if (pipelineBusy) return false;
+    setPipelineBusy(true);
+    notify("Running full pipeline…");
+    try {
+      const res = await finalizeMeeting(meetingId);
+      const dur = typeof res.duration_ms === "number" ? `${res.duration_ms}ms` : "done";
+      reload();
+      notify(`Pipeline complete · ${dur}`);
+      return true;
+    } catch (error: unknown) {
+      const messageText = error instanceof Error ? error.message : String(error);
+      notify(`Pipeline failed: ${messageText}`);
+      return false;
+    } finally {
+      setPipelineBusy(false);
+    }
+  };
+
+  const openMaster = async () => {
+    if (masterBusy || !meeting) return;
+    setMasterBusy(true);
+    try {
+      let master: MasterDoc | null = await getMasterDoc(meeting.project_id);
+      if (master === null) {
+        const ok = await runFullPipeline();
+        if (!ok) return;
+        master = await getMasterDoc(meeting.project_id);
+        if (master === null) {
+          notify("Master document still unavailable.");
+          return;
+        }
+      }
+      const entry: GeneratedEntry = {
+        id: master.id,
+        kind: "master",
+        name: master.title || "Master Document",
+        sub: `v${master.version} · project knowledge base`,
+        content: master.content,
+      };
+      setViewerDoc(entry);
+    } catch (error: unknown) {
+      const messageText = error instanceof Error ? error.message : String(error);
+      notify(`Master document failed: ${messageText}`);
+    } finally {
+      setMasterBusy(false);
+    }
+  };
+
   const studioTiles: StudioTile[] = [
     { ico: <Doc size={18} />, label: "Meeting Summary", sub: "Recap & outcomes", kind: "summary" },
     { ico: <Table size={18} />, label: "Action Items", sub: "Tasks · owners · due", kind: "action_items" },
@@ -400,6 +463,20 @@ export function MeetingDetail({
     decisions[0]?.statement ??
     "AI-generated overview will appear here once the meeting has been processed.";
 
+  const confirmDeleteMeeting = async (): Promise<void> => {
+    if (!meeting) return;
+    try {
+      await deleteMeeting(meeting.id);
+      notify(`Meeting “${meeting.title ?? "Untitled"}” deleted`);
+      refresh?.();
+      onNavigate("meetings");
+    } catch (error: unknown) {
+      notify(`Failed to delete: ${errorMessage(error)}`);
+    } finally {
+      setConfirmDelete(false);
+    }
+  };
+
   return (
     <div className="screen">
       <Topbar
@@ -410,6 +487,53 @@ export function MeetingDetail({
             <Crumb onClick={() => onNavigate("meetings")}>Meetings</Crumb>
             <Crumb>{meeting?.title ?? "Meeting"}</Crumb>
           </>
+        }
+        right={
+          <div style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+            <button
+              type="button"
+              onClick={() => void runFullPipeline()}
+              disabled={pipelineBusy || !meeting}
+              aria-busy={pipelineBusy}
+              aria-label="Run full pipeline"
+              style={{
+                border: "1px solid hsl(var(--border))",
+                background: "transparent",
+                color: "hsl(var(--foreground))",
+                borderRadius: 8,
+                padding: "6px 12px",
+                fontSize: 12,
+                fontWeight: 500,
+                cursor: pipelineBusy ? "wait" : "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                opacity: pipelineBusy || !meeting ? 0.6 : 1,
+              }}
+            >
+              <Sparkle size={12} />
+              {pipelineBusy ? "Running pipeline…" : "Run full pipeline"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              disabled={!meeting}
+              aria-label="Delete meeting"
+              style={{
+                border: "1px solid hsl(var(--border))",
+                background: "transparent",
+                color: "hsl(var(--destructive, 0 70% 50%))",
+                borderRadius: 8,
+                padding: "6px 12px",
+                fontSize: 12,
+                fontWeight: 500,
+                cursor: meeting ? "pointer" : "not-allowed",
+                opacity: meeting ? 1 : 0.6,
+              }}
+            >
+              Delete
+            </button>
+          </div>
         }
         theme={theme}
         onToggleTheme={onToggleTheme}
@@ -633,6 +757,33 @@ export function MeetingDetail({
                   </button>
                 );
               })}
+              <button
+                key="master"
+                className="studio-tile"
+                disabled={masterBusy || pipelineBusy}
+                aria-busy={masterBusy || pipelineBusy}
+                style={
+                  masterBusy || pipelineBusy
+                    ? { opacity: 0.6, cursor: "wait" }
+                    : undefined
+                }
+                onClick={() => void openMaster()}
+              >
+                <div className="row">
+                  <Sparkle size={18} />
+                  <Chevron size={12} dir="right" />
+                </div>
+                <div>
+                  <div className="label">Master Document</div>
+                  <div className="tile-sub">
+                    {masterBusy
+                      ? "Opening…"
+                      : pipelineBusy
+                        ? "Pipeline running…"
+                        : "Run full pipeline to generate this"}
+                  </div>
+                </div>
+              </button>
             </div>
 
             <div className="nb-section-h">Generated</div>
@@ -703,6 +854,20 @@ export function MeetingDetail({
           onClose={() => setViewerDoc(null)}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete meeting?"
+        message={
+          meeting
+            ? `“${meeting.title ?? "Untitled meeting"}” and its transcript will be removed. This can't be undone.`
+            : ""
+        }
+        confirmLabel="Delete meeting"
+        destructive
+        onConfirm={() => confirmDeleteMeeting()}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   );
 }

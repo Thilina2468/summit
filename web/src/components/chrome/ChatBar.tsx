@@ -1,7 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, Mic, Send } from "./Icons";
 import { useVoiceRecorder } from "@/lib/voice";
-import { voiceStream } from "@/lib/api";
+import { voiceFull, voiceStream } from "@/lib/api";
 
 interface ChatBarProps {
   placeholder?: string;
@@ -12,11 +12,23 @@ interface ChatBarProps {
   onVoiceTranscription?: (text: string) => void;
   onVoiceAnswer?: (chunk: string) => void;
   onError?: (message: string) => void;
+  useTTS?: boolean;
+  onAudioPlayback?: (audioUrl: string) => void;
+  onSpeakingChange?: (speaking: boolean) => void;
 }
 
 function getErrorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
   return "Voice request failed";
+}
+
+function base64ToWavBlob(b64: string): Blob {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: "audio/wav" });
 }
 
 export function ChatBar({
@@ -28,10 +40,40 @@ export function ChatBar({
   onVoiceTranscription,
   onVoiceAnswer,
   onError,
+  useTTS = false,
+  onAudioPlayback,
+  onSpeakingChange,
 }: ChatBarProps) {
   const [value, setValue] = useState("");
   const [streaming, setStreaming] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
   const { recording, start, stop, error: recorderError } = useVoiceRecorder();
+
+  const cleanupAudio = useCallback(() => {
+    const a = audioRef.current;
+    if (a) {
+      a.pause();
+      a.src = "";
+    }
+    audioRef.current = null;
+    const url = audioUrlRef.current;
+    if (url) {
+      URL.revokeObjectURL(url);
+      audioUrlRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      cleanupAudio();
+    };
+  }, [cleanupAudio]);
+
+  useEffect(() => {
+    onSpeakingChange?.(speaking);
+  }, [speaking, onSpeakingChange]);
 
   const handleSend = () => {
     if (!value.trim() || disabled || recording || streaming) return;
@@ -61,6 +103,47 @@ export function ChatBar({
     [onVoiceAnswer, onVoiceTranscription, onError],
   );
 
+  const runFull = useCallback(
+    async (pid: string, blob: Blob) => {
+      setStreaming(true);
+      try {
+        const res = await voiceFull(pid, blob);
+        if (res.transcription) onVoiceTranscription?.(res.transcription);
+        if (res.answer) onVoiceAnswer?.(res.answer);
+
+        cleanupAudio();
+        const wav = base64ToWavBlob(res.audio_base64);
+        const objectUrl = URL.createObjectURL(wav);
+        audioUrlRef.current = objectUrl;
+        const audio = new Audio(objectUrl);
+        audioRef.current = audio;
+        onAudioPlayback?.(objectUrl);
+
+        const finish = () => {
+          setSpeaking(false);
+          cleanupAudio();
+        };
+        audio.onended = finish;
+        audio.onerror = () => {
+          onError?.("Audio playback failed");
+          finish();
+        };
+        setSpeaking(true);
+        try {
+          await audio.play();
+        } catch (err: unknown) {
+          onError?.(getErrorMessage(err));
+          finish();
+        }
+      } catch (err: unknown) {
+        onError?.(getErrorMessage(err));
+      } finally {
+        setStreaming(false);
+      }
+    },
+    [cleanupAudio, onAudioPlayback, onError, onVoiceAnswer, onVoiceTranscription],
+  );
+
   const handleVoice = useCallback(async () => {
     if (onVoiceClick) {
       onVoiceClick();
@@ -75,7 +158,11 @@ export function ChatBar({
     if (recording) {
       try {
         const blob = await stop();
-        await runStream(projectId, blob);
+        if (useTTS) {
+          await runFull(projectId, blob);
+        } else {
+          await runStream(projectId, blob);
+        }
       } catch (err: unknown) {
         onError?.(getErrorMessage(err));
       }
@@ -87,15 +174,28 @@ export function ChatBar({
     } catch (err: unknown) {
       onError?.(getErrorMessage(err));
     }
-  }, [onVoiceClick, projectId, recording, streaming, start, stop, runStream, onError]);
+  }, [
+    onVoiceClick,
+    projectId,
+    recording,
+    streaming,
+    start,
+    stop,
+    runStream,
+    runFull,
+    useTTS,
+    onError,
+  ]);
 
   const voiceEnabled = Boolean(onVoiceClick) || Boolean(projectId);
-  const inputDisabled = disabled || recording || streaming;
+  const inputDisabled = disabled || recording || streaming || speaking;
   const micLabel = recording
     ? "Stop recording…"
-    : streaming
-      ? "Processing voice…"
-      : "Tap to speak";
+    : speaking
+      ? "Speaking…"
+      : streaming
+        ? "Processing voice…"
+        : "Tap to speak";
   const errMsg = recorderError;
   void errMsg; // surfaced via onError on user action paths
 

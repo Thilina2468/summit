@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 
 import { useApi } from "@/hooks/use-api";
-import { getProjectStats } from "@/lib/api";
+import { deleteProject, getProjectStats } from "@/lib/api";
 import { Topbar, Brand, Crumb, BackButton } from "@/components/chrome/Topbar";
 import { NavPill } from "@/components/chrome/NavPill";
 import { ChatBar } from "@/components/chrome/ChatBar";
+import { ConfirmDialog } from "@/components/overlays/ConfirmDialog";
 import { ArrowRight, Plus } from "@/components/chrome/Icons";
 import type { Theme } from "@/hooks/use-theme";
 import type { Meeting, Project, ProjectStats } from "@/types";
@@ -21,11 +22,16 @@ interface Props {
   openNewProject?: () => void;
   startRecording?: () => void;
   toast?: (message: string) => void;
+  refresh?: () => void;
   project: Project | null;
   meeting: Meeting | null;
   projects: Project[];
   meetings: Meeting[];
   loading: boolean;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 interface TimelineItem {
@@ -418,11 +424,13 @@ export function DashboardScreen({
   openNewProject,
   startRecording,
   toast,
+  refresh,
   project,
   projects,
   meetings,
 }: Props) {
   const projectId = project?.id;
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const { data: stats } = useApi<ProjectStats | null>(() =>
     projectId ? getProjectStats(projectId) : Promise.resolve(null),
@@ -466,6 +474,20 @@ export function DashboardScreen({
     onNavigate("meeting", meeting.project_id);
   };
 
+  const confirmDeleteProject = async (): Promise<void> => {
+    if (!project) return;
+    try {
+      await deleteProject(project.id);
+      toast?.(`Project “${project.name}” deleted`);
+      refresh?.();
+      onNavigate("home");
+    } catch (error: unknown) {
+      toast?.(`Failed to delete: ${errorMessage(error)}`);
+    } finally {
+      setConfirmDelete(false);
+    }
+  };
+
   return (
     <div className="screen" data-screen-label="02 Dashboard">
       <Topbar
@@ -490,11 +512,23 @@ export function DashboardScreen({
               <h1>Dashboard</h1>
               <p>What&apos;s next, what&apos;s lingering, and where the week is going.</p>
             </div>
-            {openNewProject ? (
-              <button className="btn btn-outline btn-sm" onClick={openNewProject}>
-                <Plus size={13} /> New project
-              </button>
-            ) : null}
+            <div style={{ display: "inline-flex", gap: 8 }}>
+              {openNewProject ? (
+                <button className="btn btn-outline btn-sm" onClick={openNewProject}>
+                  <Plus size={13} /> New project
+                </button>
+              ) : null}
+              {project ? (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setConfirmDelete(true)}
+                  style={{ color: "hsl(var(--destructive, 0 70% 50%))" }}
+                >
+                  Delete project
+                </button>
+              ) : null}
+            </div>
           </div>
 
           <TimelineStrip meetings={projectMeetings} onMeeting={goToMeeting} />
@@ -584,6 +618,20 @@ export function DashboardScreen({
       </div>
 
       <ChatBar />
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete project?"
+        message={
+          project
+            ? `“${project.name}” and all its meetings will be removed. This can't be undone.`
+            : ""
+        }
+        confirmLabel="Delete project"
+        destructive
+        onConfirm={() => confirmDeleteProject()}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   );
 }
