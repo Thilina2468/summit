@@ -286,7 +286,7 @@ class GroqProvider(AIProvider):
 
     async def chat_stream(self, messages: list[dict[str, str]], context: list[str]) -> AsyncIterator[str]:
         c = _client()
-        sys_msg = f"You are Summit, an AI meeting assistant. Use context to answer with citations [seg:id].\n\nContext:\n{chr(10).join(context)}"
+        sys_msg = f"You are Summit, an AI meeting assistant. Answer questions using the provided context. Reference source names naturally. NEVER include citation tags like [seg:...] or [seg:id] or any bracketed references in your response — just speak naturally.\n\nContext:\n{chr(10).join(context)}"
         stream = c.chat.completions.create(
             model=SMART,
             messages=[{"role": "system", "content": sys_msg}, *messages],
@@ -296,7 +296,10 @@ class GroqProvider(AIProvider):
         for chunk in stream:
             text = chunk.choices[0].delta.content
             if text:
-                yield text
+                # Strip any [seg:...] tags that slip through
+                cleaned = re.sub(r"\[seg:\w+\]", "", text)
+                if cleaned:
+                    yield cleaned
 
     async def redact_pii(self, text: str) -> str:
         import re as _re

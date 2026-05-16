@@ -607,75 +607,332 @@ const Toast = ({ message }) => {
   );
 };
 
-/* ============ Recording Panel (Granola-style) ============ */
-const RecordingPanel = ({ open, onClose }) => {
-  const [tick, setTick] = useMS(10);
-  const [paused, setPaused] = useMS(true);
-  const [bubble, setBubble] = useMS('We should align on a release date.');
+/* ============ Recording Panel — live transcription with speaker bubbles ============ */
+const RecordingPanel = ({ open, onClose, meetingId, projectId, onSessionEnd }) => {
+  const [tick, setTick] = useMS(0);
+  const [recording, setRecording] = useMS(false);
+  const [saving, setSaving] = useMS(false);
+  const [audioLevel, setAudioLevel] = useMS(0);
+  const [allSegments, setAllSegments] = useMS([]);
+  const [liveText, setLiveText] = useMS('');
+  const mediaRef = React.useRef(null);
+  const allChunksRef = React.useRef([]);
+  const tickRef = React.useRef(null);
+  const levelRef = React.useRef(null);
+  const levelCtxRef = React.useRef(null);
+  const scrollRef = React.useRef(null);
   useEscape(open, onClose);
 
+  // Speaker colors
+  const spkColors = ['hsl(var(--indigo))', '#10b981', '#f59e0b', '#ef4444'];
+
   useME(() => {
-    if (!open) return;
-    if (paused) return;
-    const startTick = tick;
-    const startedAt = Date.now();
-    const id = setInterval(() => {
-      setTick(startTick + Math.floor((Date.now() - startedAt) / 1000));
-    }, 500);
-    const bubbles = [
-      'We should align on a release date.',
-      'Pricing point looks reasonable.',
-      'Has the SSO blocker been escalated?',
-      'Beta launch confirmed for August 15.',
-      'GDPR one-pager owed to three customers.',
-    ];
-    let i = 0;
-    const bid = setInterval(() => {
-      i = (i + 1) % bubbles.length;
-      setBubble(bubbles[i]);
-    }, 3200);
-    return () => { clearInterval(id); clearInterval(bid); };
-  }, [open, paused]);
+    if (!open || !recording) { if (tickRef.current) clearInterval(tickRef.current); return; }
+    const start = Date.now() - tick * 1000;
+    tickRef.current = setInterval(() => setTick(Math.floor((Date.now() - start) / 1000)), 500);
+    return () => clearInterval(tickRef.current);
+  }, [open, recording]);
+
+  useME(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [allSegments, liveText]);
+
+  const recognitionRef = React.useRef(null);
+  const lastSpeechRef = React.useRef(Date.now());
+  const speakerIdxRef = React.useRef(0);
+  const activeRef = React.useRef(false);  // master kill switch for whisper loop
+  const spkNames = ['Speaker 1', 'Speaker 2', 'Speaker 3', 'Speaker 4', 'Speaker 5', 'Speaker 6'];
+
+  const startRec = async () => {
+    try {
+      // MediaRecorder for audio backup (End & Save uses this)
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
+      allChunksRef.current = [];
+      mr.ondataavailable = (e) => { if (e.data.size > 0) allChunksRef.current.push(e.data); };
+      mr.start(1000);
+      mediaRef.current = mr;
+      activeRef.current = true;
+      setRecording(true);
+      setLiveText('');
+
+      // Audio level meter
+      const actx = new (window.AudioContext || window.webkitAudioContext)();
+      levelCtxRef.current = actx;
+      const src = actx.createMediaStreamSource(stream);
+      const analyser = actx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      const freqData = new Uint8Array(analyser.frequencyBinCount);
+      levelRef.current = setInterval(() => {
+        analyser.getByteFrequencyData(freqData);
+        let sum = 0;
+        for (let i = 0; i < freqData.length; i++) sum += freqData[i];
+        setAudioLevel(Math.min(1, (sum / freqData.length) / 60));
+      }, 100);
+
+      // === Real-time transcription — try Web Speech API first, fall back to Whisper ===
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      lastSpeechRef.current = Date.now();
+      speakerIdxRef.current = 0;
+
+      if (SpeechRecognition) {
+        // ── Path A: Web Speech API (free, instant, Chrome/Edge) ──
+        console.log('[Rec] Using Web Speech API');
+        const recognition = new SpeechRecognition();
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.lang = 'en-US';
+        recognition.maxAlternatives = 1;
+        recognitionRef.current = recognition;
+
+        recognition.onresult = (event) => {
+          let finalText = '';
+          let interimText = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const t = event.results[i][0].transcript.trim();
+            if (event.results[i].isFinal) finalText += t + ' ';
+            else interimText += t;
+          }
+          if (interimText) setLiveText(interimText);
+          if (finalText.trim()) {
+            const now = Date.now();
+            const gap = now - lastSpeechRef.current;
+            // Only switch speaker after 8+ seconds of silence (real conversation turn)
+            if (gap > 8000 && lastSpeechRef.current > 0) {
+              speakerIdxRef.current = (speakerIdxRef.current + 1) % spkNames.length;
+            }
+            lastSpeechRef.current = now;
+            const spk = spkNames[speakerIdxRef.current];
+
+            // Merge with previous segment if same speaker (instead of creating new line each time)
+            setAllSegments(prev => {
+              const last = prev[prev.length - 1];
+              if (last && last.speaker === spk && gap < 8000) {
+                return [...prev.slice(0, -1), { ...last, text: last.text + ' ' + finalText.trim() }];
+              }
+              return [...prev, { speaker: spk, text: finalText.trim(), start_ms: 0, end_ms: 0 }];
+            });
+            setLiveText('');
+          }
+        };
+        recognition.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') console.error('[Speech]', e.error); };
+        recognition.onend = () => { if (recognitionRef.current) try { recognition.start(); } catch {} };
+        recognition.start();
+      } else {
+        // ── Path B: Whisper fallback ──
+        // Use a separate short-lived recorder for each chunk (guaranteed valid WebM)
+        console.log('[Rec] Web Speech unavailable, using Whisper chunks');
+        const whisperLoop = async () => {
+          while (activeRef.current && stream.active) {
+            // Record 7s of audio with a fresh recorder → complete valid WebM
+            const chunks = [];
+            const tMr = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
+            tMr.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+            const stopped = new Promise(r => { tMr.onstop = r; });
+            tMr.start();
+            setLiveText('Listening...');
+
+            // Wait 3s for lowest latency
+            await new Promise(r => setTimeout(r, 3000));
+            if (tMr.state === 'recording') tMr.stop();
+            await stopped;
+
+            if (!activeRef.current) break;
+
+            const blob = new Blob(chunks, { type: 'audio/webm' });
+            if (blob.size < 2000) continue;
+
+            // Send to Whisper
+            setLiveText('Transcribing...');
+            try {
+              const form = new FormData();
+              form.append('audio', blob, 'chunk.webm');
+              if (projectId) form.append('project_id', projectId);
+              const res = await fetch('/api/meetings/transcribe', { method: 'POST', body: form });
+              const data = await res.json();
+              if (data.segments && data.segments.length > 0) {
+                // Merge all Whisper segments into one per chunk (same speaker within a chunk)
+                const merged = data.segments.map(s => s.text).join(' ').trim();
+                if (merged) {
+                  const spk = spkNames[speakerIdxRef.current];
+                  setAllSegments(prev => {
+                    const last = prev[prev.length - 1];
+                    if (last && last.speaker === spk) {
+                      return [...prev.slice(0, -1), { ...last, text: last.text + ' ' + merged }];
+                    }
+                    return [...prev, { speaker: spk, text: merged, start_ms: 0, end_ms: 0 }];
+                  });
+                }
+              }
+            } catch (err) { console.error('[Whisper]', err); }
+            setLiveText('');
+          }
+        };
+        whisperLoop();
+      }
+    } catch (err) {
+      console.error('Mic error:', err);
+    }
+  };
+
+  const pauseRec = async () => {
+    activeRef.current = false;  // kill whisper loop
+    // Stop speech recognition (Path A)
+    if (recognitionRef.current) {
+      try { recognitionRef.current.stop(); } catch {}
+      recognitionRef.current = null;
+    }
+    // Stop audio level
+    if (levelRef.current) clearInterval(levelRef.current);
+    if (levelCtxRef.current) levelCtxRef.current.close().catch(() => {});
+    setAudioLevel(0);
+    // Stop MediaRecorder
+    await new Promise(resolve => {
+      if (mediaRef.current && mediaRef.current.state === 'recording') {
+        mediaRef.current.onstop = resolve;
+        mediaRef.current.stop();
+      } else resolve();
+    });
+    if (mediaRef.current?.stream) mediaRef.current.stream.getTracks().forEach(t => t.stop());
+    setRecording(false);
+    setLiveText('');
+  };
+
+  const endSession = async () => {
+    if (recording) await pauseRec();
+    if (allSegments.length === 0) { onClose(); return; }
+
+    setSaving(true);
+    const fullText = allSegments.map(s => '[' + s.speaker + '] ' + s.text).join('\n');
+
+    try {
+      const blob = new Blob([fullText], { type: 'text/plain' });
+      const form = new FormData();
+      form.append('project_id', projectId || '');
+      form.append('file', blob, 'transcript-' + new Date().toISOString().slice(0, 16).replace('T', '-').replace(/:/g, '') + '.txt');
+      await fetch('/api/meetings/' + (meetingId || '') + '/sources', { method: 'POST', body: form });
+    } catch {}
+
+    setSaving(false);
+    if (onSessionEnd) onSessionEnd({ segments: allSegments, text: fullText });
+    setAllSegments([]);
+    allChunksRef.current = [];
+    setTick(0);
+    onClose();
+  };
 
   if (!open) return null;
   const mm = String(Math.floor(tick / 60)).padStart(2, '0');
   const ss = String(tick % 60).padStart(2, '0');
+  const hasSegments = allSegments.length > 0;
+
+  // Get unique speakers for color mapping
+  const speakerSet = [...new Set(allSegments.map(s => s.speaker))];
 
   return (
-    <div className="rec-panel">
+    <div className="rec-panel" style={{ maxHeight: '50vh' }}>
       <div className="rec-panel-hd">
-        <button className="ic-btn" aria-label="Search"><Icons.Search size={13}/></button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {recording && <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#ef4444', animation: 'pulse 1.5s infinite', flexShrink: 0 }}/>}
+          <span style={{ font: '600 11px Inter', color: 'hsl(var(--foreground))' }}>{mm}:{ss}</span>
+          {hasSegments && <span style={{ font: '400 10px Inter', color: 'hsl(var(--muted-foreground))' }}>{allSegments.length} segments</span>}
+        </div>
         <div className="ico-grp">
-          <button className="ic-btn" aria-label="Settings"><Icons.Settings size={13}/></button>
-          <button className="ic-btn" aria-label="Copy">
+          <button className="ic-btn" aria-label="Copy" onClick={() => {
+            navigator.clipboard?.writeText(allSegments.map(s => '[' + s.speaker + '] ' + s.text).join('\n'));
+          }}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
             </svg>
           </button>
+          {hasSegments && !recording && (
+            <button className="ic-btn" style={{ background: 'hsl(var(--indigo))', color: '#fff', borderRadius: 6, padding: '3px 10px', font: '500 10px Inter' }} onClick={endSession}>
+              {saving ? 'Saving...' : 'End & Save'}
+            </button>
+          )}
           <button className="ic-btn" aria-label="Minimize" onClick={onClose}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 12h14"/></svg>
           </button>
         </div>
       </div>
 
-      <div className="rec-panel-body">
-        <div className="bubble-area">
-          <div className="live-bubble" key={bubble}>{bubble}</div>
-        </div>
-        <div className="consent">
-          Always get consent when transcribing others. <a href="#" onClick={e => e.preventDefault()}>Learn more</a>
-        </div>
-        <div className="timer">{mm}:{ss}</div>
-      </div>
+      <div className="rec-panel-body" style={{ padding: 0 }}>
+        <div ref={scrollRef} style={{ maxHeight: 220, overflowY: 'auto', padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {!hasSegments && !recording && (
+            <div style={{ font: '450 12px/1.5 Inter', color: 'hsl(var(--muted-foreground))', textAlign: 'center', padding: '16px 0' }}>
+              Hit record to start. Speakers appear as they talk.
+            </div>
+          )}
 
-      <div className="rec-panel-foot">
-        <button className="lang">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M5 8h6M9 6v2M5 14l4-6 4 6M7 13h5M13 21h6a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2zM15 17h2"/>
-          </svg>
-          <span className="a">English</span>
-          <Icons.Chevron size={10}/>
-        </button>
+          {allSegments.map((s, i) => {
+            const spkIdx = speakerSet.indexOf(s.speaker);
+            const color = spkColors[spkIdx % spkColors.length];
+            const prevSpeaker = i > 0 ? allSegments[i - 1].speaker : null;
+            const showLabel = s.speaker !== prevSpeaker;
+            return (
+              <div key={i} style={{ padding: '0 4px', animation: 'chatIn 0.2s ease' }}>
+                {showLabel && (
+                  <div style={{ font: '600 9.5px/1 Inter', color, marginTop: i > 0 ? 8 : 0, marginBottom: 3 }}>
+                    {s.speaker}
+                  </div>
+                )}
+                <div style={{
+                  font: '450 11.5px/1.55 Inter',
+                  color: 'hsl(var(--foreground))',
+                  paddingLeft: 10,
+                  borderLeft: '2px solid ' + color,
+                }}>
+                  {s.text}
+                </div>
+              </div>
+            );
+          })}
+
+          {recording && (
+            <div style={{ padding: '4px 4px', animation: 'chatIn 0.15s ease' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: liveText ? 4 : 0 }}>
+                {Array.from({ length: 8 }, (_, i) => (
+                  <div key={i} style={{
+                    width: 2.5, borderRadius: 2, background: 'hsl(var(--indigo) / 0.5)',
+                    height: Math.max(3, audioLevel * 14 * (0.5 + Math.sin(Date.now() / 150 + i * 0.9) * 0.5)),
+                    transition: 'height 0.08s',
+                  }} />
+                ))}
+                <span style={{ font: '400 10px Inter', color: 'hsl(var(--muted-foreground))', marginLeft: 4 }}>
+                  {!liveText && !hasSegments ? 'Listening...' : ''}
+                </span>
+              </div>
+              {liveText && (
+                <div style={{
+                  font: '450 11px/1.5 Inter', color: 'hsl(var(--muted-foreground))',
+                  paddingLeft: 10, borderLeft: '2px solid hsl(var(--indigo) / 0.3)',
+                  fontStyle: 'italic',
+                }}>
+                  {liveText}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div style={{ borderTop: '1px solid hsl(var(--border))', padding: '6px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, font: '400 10px Inter', color: 'hsl(var(--muted-foreground))' }}>
+            Always get consent when transcribing.
+          </div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {!recording && (
+              <button onClick={startRec} style={{ background: 'hsl(var(--indigo))', color: '#fff', border: 'none', borderRadius: 6, padding: '4px 12px', font: '500 10px Inter', cursor: 'pointer' }}>
+                {hasSegments ? 'Resume' : 'Record'}
+              </button>
+            )}
+            {recording && (
+              <button onClick={pauseRec} style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--foreground))', border: 'none', borderRadius: 6, padding: '4px 12px', font: '500 10px Inter', cursor: 'pointer' }}>
+                Pause
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

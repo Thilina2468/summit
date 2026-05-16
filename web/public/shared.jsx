@@ -57,8 +57,8 @@ const ThemeToggle = ({ theme, onChange }) => (
   </button>
 );
 
-// ── Voice-enabled ChatBar ──
-const ChatBar = ({ placeholder = 'Ask Summit anything...', projectId, onResponse }) => {
+// ── Voice-enabled ChatBar with TTS + AudioContext for orb frequency ──
+const ChatBar = ({ placeholder = 'Ask Summit anything...', projectId, onResponse, hideOverlay = false, analyserRef }) => {
   const [text, setText] = useSt('');
   const [recording, setRecording] = useSt(false);
   const [thinking, setThinking] = useSt(false);
@@ -67,6 +67,7 @@ const ChatBar = ({ placeholder = 'Ask Summit anything...', projectId, onResponse
   const mediaRef = useRf(null);
   const chunksRef = useRf([]);
   const inputRef = useRf(null);
+  const audioCtxRef = useRf(null);
 
   // Resolve project ID — use first project if not provided
   const projIdRef = useRf(projectId || null);
@@ -79,56 +80,213 @@ const ChatBar = ({ placeholder = 'Ask Summit anything...', projectId, onResponse
     }
   }, []);
 
-  // ── Send text question ──
+  // ── Play TTS audio through AudioContext + AnalyserNode (Orpheus) ──
+  const playTTSAudio = async (base64Wav, fullText) => {
+    try {
+      console.log('[TTS] Decoding', base64Wav.length, 'chars of base64...');
+      const binary = atob(base64Wav);
+      const arrayBuf = new ArrayBuffer(binary.length);
+      const view = new Uint8Array(arrayBuf);
+      for (let i = 0; i < binary.length; i++) view[i] = binary.charCodeAt(i);
+
+      if (!audioCtxRef.current) audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = audioCtxRef.current;
+      if (ctx.state === 'suspended') await ctx.resume();
+
+      const buffer = await ctx.decodeAudioData(arrayBuf);
+      console.log('[TTS] Orpheus audio:', buffer.duration.toFixed(2), 's');
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.7;
+      source.connect(analyser);
+      analyser.connect(ctx.destination);
+      if (analyserRef) analyserRef.current = analyser;
+
+      const audioDurationMs = buffer.duration * 1000;
+      const words = fullText.split(/\s+/).filter(w => w.length > 0);
+      const msPerWord = audioDurationMs / Math.max(words.length, 1);
+      let wordIdx = 0;
+
+      if (onResponse) onResponse({ type: 'tts_start', durationMs: audioDurationMs });
+
+      const revealTimer = setInterval(() => {
+        wordIdx++;
+        if (onResponse) onResponse({ type: 'tts_word', text: words.slice(0, wordIdx).join(' '), wordIndex: wordIdx, total: words.length });
+        if (wordIdx >= words.length) clearInterval(revealTimer);
+      }, msPerWord);
+
+      source.onended = () => {
+        clearInterval(revealTimer);
+        if (onResponse) onResponse({ type: 'tts_end', text: fullText });
+        if (analyserRef) analyserRef.current = null;
+      };
+      source.start(0);
+    } catch (err) {
+      console.warn('[TTS] Orpheus playback failed, using browser voice:', err);
+      speakBrowser(fullText);
+    }
+  };
+
+  // ── Fallback: browser SpeechSynthesis (free, unlimited) ──
+  const speakBrowser = (fullText) => {
+    if (!window.speechSynthesis) {
+      if (onResponse) onResponse({ type: 'tts_end', text: fullText });
+      return;
+    }
+    speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(fullText);
+    utter.rate = 1.0;
+    utter.pitch = 1.0;
+
+    const words = fullText.split(/\s+/).filter(w => w.length > 0);
+    if (onResponse) onResponse({ type: 'tts_start', durationMs: words.length * 350 });
+
+    let boundaryFired = false;
+    utter.onboundary = (e) => {
+      if (e.name === 'word') {
+        boundaryFired = true;
+        const revealed = fullText.slice(0, e.charIndex + (e.charLength || 1));
+        if (onResponse) onResponse({ type: 'tts_word', text: revealed });
+        // Simulate orb volume from word length
+        const wLen = e.charLength || 4;
+        const vol = Math.min(1, 0.3 + wLen * 0.06 + Math.random() * 0.1);
+        if (onResponse) onResponse({ type: 'mic_level', volume: vol });
+      }
+    };
+
+    utter.onend = () => {
+      if (onResponse) onResponse({ type: 'tts_end', text: fullText });
+      if (onResponse) onResponse({ type: 'mic_level', volume: 0 });
+    };
+
+    utter.onerror = () => {
+      if (onResponse) onResponse({ type: 'tts_end', text: fullText });
+    };
+
+    speechSynthesis.speak(utter);
+
+    // Fallback: if no boundary events fire in 600ms, do timed reveal
+    setTimeout(() => {
+      if (!boundaryFired) {
+        console.log('[TTS] No boundary events, using timed reveal');
+        let idx = 0;
+        const timer = setInterval(() => {
+          idx++;
+          if (onResponse) onResponse({ type: 'tts_word', text: words.slice(0, idx).join(' ') });
+          if (onResponse) onResponse({ type: 'mic_level', volume: 0.3 + Math.random() * 0.3 });
+          if (idx >= words.length) clearInterval(timer);
+        }, 350);
+      }
+    }, 600);
+  };
+
+  // ── Helper: read SSE stream ──
+  const readSSE = async (res, handlers) => {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop() || '';
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          const raw = line.slice(6).trim();
+          if (raw === '[DONE]') continue;
+          try { await handlers(JSON.parse(raw)); } catch {}
+        }
+      }
+    }
+  };
+
+  // ── Text input → text-only response (no TTS) ──
   const sendText = async (question) => {
     if (!question.trim() || thinking) return;
     const pid = projIdRef.current;
     if (!pid) { setAnswer('No project found. Seed the database first.'); return; }
 
     setThinking(true);
-    setTranscript(question);
     setAnswer('');
     setText('');
+    setTranscript(question);
+    if (onResponse) onResponse({ type: 'user', text: question });
+    if (onResponse) onResponse({ type: 'thinking' });
 
     try {
       const form = new FormData();
       form.append('project_id', pid);
-      form.append('question', question);
+      form.append('question', question.trim());
 
       const res = await fetch(API + '/voice/text', { method: 'POST', body: form });
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buf = '';
       let full = '';
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const lines = buf.split('\n');
-        buf = lines.pop() || '';
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            const raw = line.slice(6).trim();
-            if (raw === '[DONE]') continue;
-            try {
-              const parsed = JSON.parse(raw);
-              if (parsed.type === 'answer') {
-                full += parsed.text;
-                setAnswer(full);
-              }
-            } catch {}
-          }
+      await readSSE(res, (parsed) => {
+        if (parsed.type === 'answer') {
+          full += parsed.text;
+          setAnswer(full);
+          if (onResponse) onResponse({ type: 'stream', text: full });
         }
-      }
-      if (onResponse) onResponse({ question, answer: full });
+      });
+      if (onResponse) onResponse({ type: 'done', question, answer: full });
     } catch (err) {
       setAnswer('Error: ' + err.message);
+      if (onResponse) onResponse({ type: 'error', text: err.message });
     }
     setThinking(false);
   };
 
-  // ── Start mic recording ──
+  // ── Voice input → voice response (with TTS) ──
+  const sendVoice = async (audioBlob) => {
+    const pid = projIdRef.current;
+    if (!pid) { setAnswer('No project found.'); return; }
+
+    setThinking(true);
+    setAnswer('');
+    setTranscript('Transcribing...');
+    if (onResponse) onResponse({ type: 'thinking' });
+
+    try {
+      const form = new FormData();
+      form.append('project_id', pid);
+      form.append('audio', audioBlob, 'recording.webm');
+
+      const res = await fetch(API + '/voice/full', { method: 'POST', body: form });
+      let full = '';
+      await readSSE(res, async (parsed) => {
+        if (parsed.type === 'transcription') {
+          setTranscript(parsed.text);
+          if (onResponse) onResponse({ type: 'user', text: parsed.text });
+        } else if (parsed.type === 'answer') {
+          full += parsed.text;
+          setAnswer(full);
+        } else if (parsed.type === 'answer_done') {
+          full = parsed.full_text || full;
+          if (onResponse) onResponse({ type: 'answer_ready', text: full });
+        } else if (parsed.type === 'audio') {
+          await playTTSAudio(parsed.data, full);
+        } else if (parsed.type === 'audio_unavailable') {
+          // Orpheus rate-limited — fall back to browser voice
+          console.log('[TTS] Orpheus unavailable, using browser SpeechSynthesis');
+          if (onResponse) onResponse({ type: 'answer_ready', text: full });
+          speakBrowser(full);
+        }
+      });
+    } catch (err) {
+      setAnswer('Error: ' + err.message);
+      if (onResponse) onResponse({ type: 'error', text: err.message });
+    }
+    setThinking(false);
+  };
+
+  const silenceTimerRef = useRf(null);
+  const vadCtxRef = useRf(null);
+  const hadSpeechRef = useRf(false);
+
+  // ── Start mic recording with silence detection ──
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -137,14 +295,67 @@ const ChatBar = ({ placeholder = 'Ask Summit anything...', projectId, onResponse
       mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       mr.onstop = () => {
         stream.getTracks().forEach(t => t.stop());
+        // Clean up VAD
+        if (silenceTimerRef.current) { clearInterval(silenceTimerRef.current); silenceTimerRef.current = null; }
+        if (vadCtxRef.current) { vadCtxRef.current.close().catch(() => {}); vadCtxRef.current = null; }
         const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
-        sendAudio(blob);
+        if (blob.size > 1000) {
+          sendVoice(blob);
+        } else if (onResponse) {
+          // Too short — probably just noise, go back to idle
+          onResponse({ type: 'done', question: '', answer: '' });
+        }
       };
-      mr.start();
+      mr.start(250); // collect chunks every 250ms
       mediaRef.current = mr;
       setRecording(true);
       setAnswer('');
       setTranscript('Listening...');
+      hadSpeechRef.current = false;
+
+      // ── Voice Activity Detection (VAD) — auto-stop after 5s silence ──
+      const vadCtx = new (window.AudioContext || window.webkitAudioContext)();
+      vadCtxRef.current = vadCtx;
+      const source = vadCtx.createMediaStreamSource(stream);
+      const analyser = vadCtx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.5;
+      source.connect(analyser);
+      const vadData = new Uint8Array(analyser.frequencyBinCount);
+      const SILENCE_THRESHOLD = 15;  // RMS below this = silence
+      const SILENCE_TIMEOUT = 5000;  // 5 seconds of silence → auto-stop
+      let silentSince = null;
+
+      // Also feed mic levels to orb while listening
+      if (onResponse) onResponse({ type: 'listening_start' });
+
+      silenceTimerRef.current = setInterval(() => {
+        if (!mediaRef.current || mediaRef.current.state !== 'recording') return;
+        analyser.getByteFrequencyData(vadData);
+        let sum = 0;
+        for (let i = 0; i < vadData.length; i++) sum += vadData[i];
+        const avg = sum / vadData.length;
+
+        if (avg > SILENCE_THRESHOLD) {
+          // Speech detected
+          silentSince = null;
+          hadSpeechRef.current = true;
+          if (onResponse) onResponse({ type: 'mic_level', volume: Math.min(1, avg / 80) });
+        } else {
+          // Silence
+          if (onResponse) onResponse({ type: 'mic_level', volume: 0.02 });
+          if (hadSpeechRef.current) {
+            // Only start silence timer after speech was detected
+            if (!silentSince) silentSince = Date.now();
+            if (Date.now() - silentSince > SILENCE_TIMEOUT) {
+              // 5s silence after speech → auto-stop
+              console.log('[VAD] 5s silence detected, auto-stopping...');
+              stopRecording();
+            }
+          }
+        }
+      }, 100);
+
     } catch (err) {
       setAnswer('Mic access denied: ' + err.message);
     }
@@ -159,51 +370,6 @@ const ChatBar = ({ placeholder = 'Ask Summit anything...', projectId, onResponse
     setTranscript('Transcribing...');
   };
 
-  // ── Send recorded audio to /voice ──
-  const sendAudio = async (blob) => {
-    const pid = projIdRef.current;
-    if (!pid) { setAnswer('No project found.'); return; }
-
-    setThinking(true);
-    try {
-      const form = new FormData();
-      form.append('project_id', pid);
-      form.append('audio', blob, 'recording.webm');
-
-      const res = await fetch(API + '/voice', { method: 'POST', body: form });
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buf = '';
-      let full = '';
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const lines = buf.split('\n');
-        buf = lines.pop() || '';
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            const raw = line.slice(6).trim();
-            try {
-              const parsed = JSON.parse(raw);
-              if (parsed.type === 'transcription') {
-                setTranscript(parsed.text);
-              } else if (parsed.type === 'answer') {
-                full += parsed.text;
-                setAnswer(full);
-              }
-            } catch {}
-          }
-        }
-      }
-      if (onResponse) onResponse({ question: transcript, answer: full });
-    } catch (err) {
-      setAnswer('Error: ' + err.message);
-    }
-    setThinking(false);
-  };
-
   const handleKey = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -213,8 +379,8 @@ const ChatBar = ({ placeholder = 'Ask Summit anything...', projectId, onResponse
 
   return (
     <>
-      {/* Answer overlay */}
-      {(answer || transcript) && (
+      {/* Answer overlay — hidden when parent handles display */}
+      {!hideOverlay && (answer || transcript) && (
         <div style={{
           position: 'absolute', left: '50%', bottom: 80, transform: 'translateX(-50%)',
           width: 'min(700px, 90%)', maxHeight: 300, overflow: 'auto',

@@ -191,3 +191,16 @@ class AICall(SQLModel, table=True):
     latency_ms: int = 0
     meeting_id: str | None = None
     created_at: str = Field(default_factory=_now)
+
+
+class Source(SQLModel, table=True):
+    __tablename__ = "sources"
+    id: str = Field(primary_key=True)
+    project_id: str = Field(foreign_key="projects.id")
+    meeting_id: str | None = Field(default=None, foreign_key="meetings.id")
+    name: str
+    file_type: str
+    size_bytes: int = 0
+    content: str | None = None
+    file_path: str | None = None
+    created_at: str = Field(default_factory=_now)

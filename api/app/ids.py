@@ -57,6 +57,10 @@ def blocker_id() -> str:
     return _id("blk_")
 
 
+def source_id() -> str:
+    return _id("src_")
+
+
 def change_id() -> str:
     return _id("chg_")
 

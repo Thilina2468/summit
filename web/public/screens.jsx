@@ -326,65 +326,131 @@ const DashboardScreen = ({ go, setTab, ctx }) => (
 const SummitScreen = ({ go, setTab, ctx }) => {
   const [state, setState] = useState('idle');
   const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState('');
   const orbConfig = React.useRef({ active: false, volume: 0 });
+  const analyserRef = React.useRef(null);  // AudioContext AnalyserNode from TTS playback
+  const freqDataRef = React.useRef(null);  // Uint8Array for frequency data
 
-  const EXCHANGES = React.useMemo(() => ({
-    'what did we decide about pricing': 'Three decisions came out of the Acme kickoff. The team adopted a flat $99 per seat per month pricing model, settled on a 14-day free trial with no credit card, and pushed the beta launch to August 15.',
-    'who owns the sso escalation': 'Sara is escalating it through the vendor\'s VP this week. Two enterprise deals depend on resolution within the next few days — flagged as urgent.',
-    'when is the gdpr one-pager due': 'Dex is drafting it. Targeting end of day tomorrow, May 15th. Three customers are waiting on it.',
-  }), []);
+  const micVolumeRef = React.useRef(0);  // live mic volume for orb during listening
 
-  const submitMessage = (text) => {
-    const t = text.trim();
-    if (!t) return;
-    setMessages(prev => [...prev, { role: 'user', text: t }]);
-    setInput('');
-    setState('thinking');
-
-    setTimeout(() => {
+  // Handle streamed responses from ChatBar (with TTS sync)
+  const handleResponse = (ev) => {
+    if (ev.type === 'listening_start') {
+      setState('listening');
+      return;
+    }
+    if (ev.type === 'mic_level') {
+      micVolumeRef.current = ev.volume;
+      return;
+    }
+    if (ev.type === 'user') {
+      setMessages(prev => [...prev, { role: 'user', text: ev.text }]);
+      setState('thinking');
+    } else if (ev.type === 'thinking') {
+      setState('thinking');
+    } else if (ev.type === 'stream') {
+      // Text-only response — show progressively, no cursor
       setState('speaking');
-      const key = Object.keys(EXCHANGES).find(k => t.toLowerCase().includes(k.split(' ')[0]));
-      const reply = key
-        ? EXCHANGES[key]
-        : 'Let me check the meeting transcripts for that. Based on recent meetings, the team has been focused on pricing, the Q3 timeline, and the SSO vendor blocker.';
-      let i = 0;
-      const stream = setInterval(() => {
-        i += 3 + Math.random() * 4;
+      setMessages(prev => {
+        const last = prev[prev.length - 1];
+        if (last?.role === 'assistant' && last.textOnly) {
+          return [...prev.slice(0, -1), { ...last, text: ev.text }];
+        }
+        return [...prev, { role: 'assistant', text: ev.text, textOnly: true }];
+      });
+    } else if (ev.type === 'answer_ready') {
+      // Full text collected — waiting for TTS audio to reveal it (voice mode)
+      setMessages(prev => [...prev, { role: 'assistant', text: '', streaming: true }]);
+    } else if (ev.type === 'tts_start') {
+      setState('speaking');
+    } else if (ev.type === 'tts_word') {
+      // TTS is playing — reveal text word by word synced to audio
+      setMessages(prev => {
+        const last = prev[prev.length - 1];
+        if (last?.role === 'assistant' && last.streaming) {
+          return [...prev.slice(0, -1), { ...last, text: ev.text }];
+        }
+        return prev;
+      });
+    } else if (ev.type === 'tts_end') {
+      // TTS finished — show full text
+      setMessages(prev => {
+        const last = prev[prev.length - 1];
+        if (last?.role === 'assistant') {
+          return [...prev.slice(0, -1), { ...last, text: ev.text, streaming: false }];
+        }
+        return [...prev, { role: 'assistant', text: ev.text, streaming: false }];
+      });
+      setState('idle');
+    } else if (ev.type === 'done') {
+      // Fallback (no TTS) — show text immediately
+      if (ev.answer) {
         setMessages(prev => {
           const last = prev[prev.length - 1];
-          if (last?.role === 'assistant' && last.streaming) {
-            return [...prev.slice(0, -1), { ...last, text: reply.slice(0, Math.min(i, reply.length)) }];
+          if (last?.role === 'assistant') {
+            return [...prev.slice(0, -1), { ...last, text: ev.answer, streaming: false }];
           }
-          return [...prev, { role: 'assistant', text: reply.slice(0, i), streaming: true }];
+          return [...prev, { role: 'assistant', text: ev.answer, streaming: false }];
         });
-        if (i >= reply.length) {
-          clearInterval(stream);
-          setMessages(prev => {
-            const last = prev[prev.length - 1];
-            return [...prev.slice(0, -1), { ...last, text: reply, streaming: false }];
-          });
-          setState('idle');
-        }
-      }, 60);
-    }, 700);
+      }
+      setState('idle');
+    } else if (ev.type === 'error') {
+      setMessages(prev => [...prev, { role: 'assistant', text: 'Error: ' + ev.text, streaming: false }]);
+      setState('idle');
+    }
   };
 
-  // Volume envelope for the orb
+  // Orb volume — driven by REAL AudioContext frequency data during TTS playback
   React.useEffect(() => {
     let raf = 0;
     const tick = () => {
       const t = performance.now();
-      if (state === 'speaking') {
+      const analyser = analyserRef.current;
+
+      if (state === 'speaking' && analyser) {
+        // Real frequency analysis from TTS audio
+        if (!freqDataRef.current || freqDataRef.current.length !== analyser.frequencyBinCount) {
+          freqDataRef.current = new Uint8Array(analyser.frequencyBinCount);
+        }
+        analyser.getByteFrequencyData(freqDataRef.current);
+
+        // Compute RMS volume from frequency bins
+        const data = freqDataRef.current;
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+        const rms = Math.sqrt(sum / data.length) / 255;
+
+        // Compute spectral centroid for frequency-based movement variation
+        let weightedSum = 0, totalWeight = 0;
+        for (let i = 0; i < data.length; i++) {
+          weightedSum += i * data[i];
+          totalWeight += data[i];
+        }
+        const centroid = totalWeight > 0 ? weightedSum / totalWeight / data.length : 0.5;
+
+        // Map to orb: louder = bigger deformation, higher freq = faster variation
         orbConfig.current.active = true;
-        orbConfig.current.volume = Math.max(0,
-          0.55 + Math.sin(t / 220) * 0.32 + Math.sin(t / 80) * 0.12 + (Math.random() - 0.5) * 0.08);
+        orbConfig.current.volume = Math.min(0.9, rms * 1.8 + centroid * 0.15);
+      } else if (state === 'speaking') {
+        // Speaking without analyser — use mic_level from browser TTS word events
+        orbConfig.current.active = true;
+        const mic = micVolumeRef.current;
+        if (mic > 0.05) {
+          // Browser TTS is sending word pulses
+          orbConfig.current.volume = Math.max(0.1, mic * 0.85 + (Math.random() - 0.5) * 0.08);
+        } else {
+          // Fallback simulated pulse
+          orbConfig.current.volume = Math.max(0,
+            0.45 + Math.sin(t / 200) * 0.25 + Math.sin(t / 70) * 0.1 + (Math.random() - 0.5) * 0.06);
+        }
       } else if (state === 'listening') {
+        // React to real mic input volume
         orbConfig.current.active = true;
-        orbConfig.current.volume = Math.max(0, 0.18 + Math.sin(t / 800) * 0.05);
+        const mic = micVolumeRef.current;
+        orbConfig.current.volume = Math.max(0.05, mic * 0.7 + Math.sin(t / 800) * 0.03);
       } else if (state === 'thinking') {
         orbConfig.current.active = true;
-        orbConfig.current.volume = Math.max(0, 0.10 + Math.sin(t / 400) * 0.05);
+        // Gentle breathing pulse while waiting for answer
+        orbConfig.current.volume = Math.max(0, 0.08 + Math.sin(t / 500) * 0.04);
       } else {
         orbConfig.current.active = false;
         orbConfig.current.volume = 0;
@@ -417,6 +483,11 @@ const SummitScreen = ({ go, setTab, ctx }) => {
             {messages.map((m, i) => (
               <div key={i} className={`msg ${m.role}`}>{m.text}</div>
             ))}
+            {state === 'thinking' && (
+              <div className="msg assistant thinking-msg">
+                <span className="thinking-dots"><span/><span/><span/></span>
+              </div>
+            )}
           </div>
         )}
         <div className="orb-shelf">
@@ -429,9 +500,13 @@ const SummitScreen = ({ go, setTab, ctx }) => {
         </div>
       </div>
 
-      <ChatBar placeholder="Ask Summit anything…" projectId={ctx.project?.id} onResponse={({ answer }) => {
-        if (answer) ctx.toast('Summit answered');
-      }} />
+      <ChatBar
+        placeholder="Ask Summit anything…"
+        projectId={ctx.project?.id}
+        hideOverlay
+        onResponse={handleResponse}
+        analyserRef={analyserRef}
+      />
     </div>
   );
 };
@@ -484,7 +559,8 @@ const MeetingsScreen = ({ go, setTab, ctx }) => (
 );
 
 /* ===== Screens 5 / 6 — Meeting Detail (NotebookLM-style) ===== */
-const AddSourceModal = ({ open, onClose }) => {
+const AddSourceModal = ({ open, onClose, onUpload }) => {
+  const fileInputRef = React.useRef(null);
   React.useEffect(() => {
     if (!open) return;
     const h = (e) => { if (e.key === 'Escape') onClose(); };
@@ -526,7 +602,21 @@ const AddSourceModal = ({ open, onClose }) => {
               <div className="s">pdf, images, docs, audio, <u>and more</u></div>
             </div>
             <div className="options">
-              <button className="drop-opt">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".txt,.md,.csv,.pdf,.docx,.pptx,.xlsx"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file && onUpload) {
+                    onUpload(file);
+                    onClose();
+                  }
+                  e.target.value = '';
+                }}
+              />
+              <button className="drop-opt" onClick={() => fileInputRef.current?.click()}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg>
                 Upload files
               </button>
@@ -559,13 +649,73 @@ const MeetingDetail = ({ go, ctx }) => {
   const [shareOpen, setShareOpen] = useState(false);
   const [docOpen, setDocOpen] = useState(null);
   const [recPanelOpen, setRecPanelOpen] = useState(false);
-  const [recState, setRecState] = useState('recording'); // 'recording' | 'stopping'
+  const [recState, setRecState] = useState('recording');
   const [chatInput, setChatInput] = useState('');
-  const [selected, setSelected] = useState(() => Object.fromEntries(SOURCES.map(s => [s.id, true])));
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatThinking, setChatThinking] = useState(false);
+
+  // Dynamic sources from API
+  const [uploadedSources, setUploadedSources] = useState([]);
+  const [meetingId, setMeetingId] = useState(null);
+
+  // Fetch real project + meeting + sources from API
+  const [realProjectId, setRealProjectId] = useState(null);
+  const [meetingTitle, setMeetingTitle] = useState('');
+  React.useEffect(() => {
+    // Reset when switching projects
+    setRealProjectId(null);
+    setMeetingId(null);
+    setUploadedSources([]);
+    setMeetingTitle('');
+
+    // Map demo project name → real API project
+    const demoName = ctx.project?.title;
+    if (!demoName) return;
+
+    Promise.all([
+      fetch(API + '/projects').then(r => r.json()),
+      fetch(API + '/meetings').then(r => r.json()),
+    ]).then(([projects, meetings]) => {
+      const projList = Array.isArray(projects) ? projects : [];
+      const mtgList = Array.isArray(meetings) ? meetings : [];
+
+      // Match demo project name to real API project
+      let proj = projList.find(p => p.name === demoName);
+      let mtg = null;
+
+      if (proj) {
+        // Found matching project — get its meetings
+        mtg = mtgList.find(m => m.project_id === proj.id);
+      }
+
+      if (!mtg && mtgList.length > 0) {
+        // No exact match — use project index to spread across available data
+        const demoIdx = ['Acme Corp', 'Podcast Studio', 'API Gateway'].indexOf(demoName);
+        const idx = Math.max(0, demoIdx) % projList.length;
+        proj = projList[idx];
+        mtg = mtgList.find(m => m.project_id === proj.id) || mtgList[idx % mtgList.length];
+      }
+
+      if (!proj || !mtg) return;
+
+      setRealProjectId(proj.id);
+      setMeetingId(mtg.id);
+      setMeetingTitle(mtg.title || 'Meeting');
+
+      fetch(API + '/meetings/' + mtg.id + '/sources').then(r => r.json()).then(d => {
+        setUploadedSources(d.sources || []);
+      }).catch(() => {});
+    }).catch(() => {});
+  }, [ctx.project?.id]);
+
+  const [selected, setSelected] = useState({});
+  React.useEffect(() => {
+    setSelected(Object.fromEntries(uploadedSources.map(s => [s.id, true])));
+  }, [uploadedSources]);
   const selCount = Object.values(selected).filter(Boolean).length;
   const toggleSel = (id) => setSelected(s => ({ ...s, [id]: !s[id] }));
-  const allOn = selCount === SOURCES.length;
-  const setAll = (v) => setSelected(Object.fromEntries(SOURCES.map(s => [s.id, v])));
+  const allOn = uploadedSources.length > 0 && selCount === uploadedSources.length;
+  const setAll = (v) => setSelected(Object.fromEntries(uploadedSources.map(s => [s.id, v])));
 
   const sourceColors = {
     transcript: 'priya',
@@ -577,19 +727,115 @@ const MeetingDetail = ({ go, ctx }) => {
   };
 
   const STUDIO_TILES = [
-    { ico: <Icons.Doc size={18}/>,    label: 'Meeting Summary',  sub: 'Recap & outcomes' },
-    { ico: <Icons.Table size={18}/>,  label: 'Action Items',     sub: 'Tasks · owners · due' },
-    { ico: <Icons.Check size={18}/>,  label: 'Decision Log',     sub: 'Decisions & reasons' },
-    { ico: <Icons.Send size={18}/>,   label: 'Follow-up Email',  sub: 'Ready-to-send recap' },
-    { ico: <Icons.Cards size={18}/>,  label: 'Requirements Doc', sub: 'Functional · non-functional' },
-    { ico: <Icons.Star size={18}/>,   label: 'Briefing Doc',     sub: 'One-pager for missed' },
+    { ico: <Icons.Doc size={18}/>,    label: 'Meeting Summary',  sub: 'Recap & outcomes', type: 'meeting_summary' },
+    { ico: <Icons.Table size={18}/>,  label: 'Action Items',     sub: 'Tasks · owners · due', type: 'action_items' },
   ];
 
-  const STUDIO_ITEMS = [
-    { ico: <Icons.Doc size={14}/>,    name: 'Kickoff — Meeting Summary',  sub: 'Generated · 2m ago',    doc: 'Meeting Summary' },
-    { ico: <Icons.Send size={14}/>,   name: 'Follow-up email · v2',        sub: 'Draft · 14m ago',        doc: 'Follow-up Email' },
-    { ico: <Icons.Table size={14}/>,  name: 'Action items export',         sub: '4 tasks · yesterday',    doc: 'Action Items' },
-  ];
+  const [generatedDocs, setGeneratedDocs] = useState([]);
+  const [generating, setGenerating] = useState(null);
+  const chatScrollRef = React.useRef(null);
+  React.useEffect(() => {
+    if (chatScrollRef.current) chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+  }, [chatMessages, chatThinking]);
+
+  // Generate PDF document
+  const generateDoc = async (docType, label) => {
+    if (!meetingId || generating) return;
+    setGenerating(docType);
+    try {
+      const res = await fetch(API + '/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ meeting_id: meetingId, doc_type: docType, source_ids: Object.entries(selected).filter(([, v]) => v).map(([k]) => k) }),
+      });
+      if (!res.ok) throw new Error('Generate failed');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${label.replace(/\s+/g, '_').toLowerCase()}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setGeneratedDocs(prev => [...prev, { label, type: docType, time: new Date().toLocaleTimeString() }]);
+    } catch (err) {
+      console.error('Generate error:', err);
+    }
+    setGenerating(null);
+  };
+
+  // Upload source file
+  const handleFileUpload = async (file) => {
+    if (!meetingId || !realProjectId) return;
+    const form = new FormData();
+    form.append('project_id', realProjectId);
+    form.append('file', file);
+    try {
+      const res = await fetch(API + '/meetings/' + meetingId + '/sources', { method: 'POST', body: form });
+      const data = await res.json();
+      if (data.id) {
+        setUploadedSources(prev => [...prev, data]);
+      }
+    } catch (err) {
+      console.error('Upload error:', err);
+    }
+  };
+
+  // Send chat message (analyze selected sources)
+  const sendChatMessage = async (text) => {
+    if (!text.trim() || chatThinking) return;
+    const selectedIds = Object.entries(selected).filter(([, v]) => v).map(([k]) => k);
+    setChatMessages(prev => [...prev, { role: 'user', text }]);
+    setChatInput('');
+    setChatThinking(true);
+
+    try {
+      const res = await fetch(API + '/sources/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source_ids: selectedIds,
+          question: text,
+          project_id: realProjectId,
+          meeting_id: meetingId,
+        }),
+      });
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '', full = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop() || '';
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const parsed = JSON.parse(line.slice(6).trim());
+              if (parsed.type === 'answer') {
+                full += parsed.text;
+                setChatMessages(prev => {
+                  const last = prev[prev.length - 1];
+                  if (last?.role === 'assistant' && last.streaming) {
+                    return [...prev.slice(0, -1), { ...last, text: full }];
+                  }
+                  return [...prev, { role: 'assistant', text: full, streaming: true }];
+                });
+              }
+            } catch {}
+          }
+        }
+      }
+      setChatMessages(prev => {
+        const last = prev[prev.length - 1];
+        if (last?.role === 'assistant') return [...prev.slice(0, -1), { ...last, streaming: false }];
+        return prev;
+      });
+    } catch (err) {
+      setChatMessages(prev => [...prev, { role: 'assistant', text: 'Error: ' + err.message }]);
+    }
+    setChatThinking(false);
+  };
 
   return (
     <div className="screen" data-screen-label="05 Meeting Detail">
@@ -599,7 +845,7 @@ const MeetingDetail = ({ go, ctx }) => {
             <BackButton onClick={() => go('meetings')}/>
             <Brand />
             <Crumb onClick={() => go('home')}>{ctx.project ? ctx.project.title : 'Workspace'}</Crumb>
-            <Crumb>Kickoff — Pricing &amp; Timeline</Crumb>
+            <Crumb>{meetingTitle || 'Meeting'}</Crumb>
           </>
         }
         right={
@@ -654,14 +900,19 @@ const MeetingDetail = ({ go, ctx }) => {
               />
             </div>
 
-            {SOURCES.map((s) => (
+            {uploadedSources.length === 0 && (
+              <div style={{ padding: '16px 12px', color: 'hsl(var(--muted-foreground))', font: '450 12px/1.5 Inter', textAlign: 'center' }}>
+                No sources yet. Upload files to get started.
+              </div>
+            )}
+            {uploadedSources.map((s) => (
               <div key={s.id} className="nb-source" onClick={() => toggleSel(s.id)}>
-                <span className={`src-ico ${sourceColors[s.kind]}`}>
+                <span className={`src-ico ${sourceColors[s.file_type] || 'priya'}`}>
                   <Icons.Pdf size={14}/>
                 </span>
                 <div className="src-meta">
                   <div className="src-name">{s.name}</div>
-                  <div className="src-sub">{s.sub}</div>
+                  <div className="src-sub">{s.file_type.toUpperCase()} · {s.size_bytes > 1024 ? Math.round(s.size_bytes / 1024) + ' KB' : s.size_bytes + ' B'}</div>
                 </div>
                 <span className={`checkbox ${selected[s.id] ? 'checked' : ''}`} />
               </div>
@@ -675,31 +926,50 @@ const MeetingDetail = ({ go, ctx }) => {
             <h3>Chat</h3>
           </div>
 
-          <div className="nb-chat-scroll">
-            <h1 className="nb-doc-title">Kickoff — Pricing &amp; Timeline</h1>
-            <div className="nb-doc-meta">{selCount} sources · May 10, 2026 · 4 speakers</div>
+          <div className="nb-chat-scroll" ref={chatScrollRef}>
+            <h1 className="nb-doc-title">{meetingTitle || 'Meeting'}</h1>
+            <div className="nb-doc-meta">{selCount} source{selCount !== 1 ? 's' : ''} selected · {uploadedSources.length} total</div>
 
-            <div className="nb-overview">
-              The Acme team aligned on a <strong>flat $99/seat/month pricing model</strong>, replacing the previous per-meeting structure. The beta launch was <strong>delayed to August 15</strong> to accommodate an onboarding redesign. Two risks were raised: an <strong>SSO vendor blocker</strong> threatening two enterprise deals, and <strong>EU data residency demand</strong> from three customers — now added to Q3 scope.
-            </div>
+            {chatMessages.length === 0 && (
+              <div className="nb-overview">
+                Ask questions about the selected sources. Summit will analyze the content and respond with relevant insights.
+              </div>
+            )}
 
-            <div className="nb-suggestions">
-              {[
-                'What was decided about pricing?',
-                'Who owns the SSO escalation?',
-                'Summarize the Q3 timeline change.',
-                'Draft a customer-facing one-pager.',
-              ].map(q => (
-                <button key={q} className="nb-suggest" onClick={() => setChatInput(q)}>
-                  <span className="qico"><Icons.Sparkle size={11}/></span>
-                  {q}
-                </button>
-              ))}
-            </div>
+            {chatMessages.map((m, i) => (
+              <div key={i} style={{
+                padding: '10px 14px', margin: '8px 0', borderRadius: 12,
+                background: m.role === 'user' ? 'hsl(var(--indigo) / 0.12)' : 'hsl(var(--muted) / 0.3)',
+                font: '450 13px/1.6 Inter', color: 'hsl(var(--foreground))',
+                alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
+                maxWidth: '90%', whiteSpace: 'pre-wrap',
+              }}>
+                {m.role === 'assistant' && <div style={{ font: '600 10px/1 Inter', color: 'hsl(var(--indigo))', marginBottom: 4 }}>Summit</div>}
+                {m.text}
+              </div>
+            ))}
+            {chatThinking && (
+              <div style={{ padding: '10px 14px', font: '450 12px Inter', color: 'hsl(var(--muted-foreground))' }}>
+                <span className="thinking-dots"><span/><span/><span/></span>
+              </div>
+            )}
           </div>
 
           <div className="nb-chat-foot">
-            <RecordingPanel open={recPanelOpen} onClose={() => setRecPanelOpen(false)} />
+            <RecordingPanel
+              open={recPanelOpen}
+              onClose={() => setRecPanelOpen(false)}
+              meetingId={meetingId}
+              projectId={realProjectId}
+              onSessionEnd={(data) => {
+                // Transcript saved as source — refresh sources list
+                if (meetingId) {
+                  fetch(API + '/meetings/' + meetingId + '/sources').then(r => r.json()).then(d => {
+                    setUploadedSources(d.sources || []);
+                  }).catch(() => {});
+                }
+              }}
+            />
             <div className="md-chat-bar">
               <div className="md-input-wrap">
                 <input
@@ -709,10 +979,10 @@ const MeetingDetail = ({ go, ctx }) => {
                   onChange={e => setChatInput(e.target.value)}
                   onKeyDown={e => {
                     if (e.key === 'Enter' && chatInput.trim()) {
-                      ctx.toast(`Asked Summit: “${chatInput}”`);
-                      setChatInput('');
+                      sendChatMessage(chatInput);
                     }
                   }}
+                  disabled={chatThinking}
                   style={{ paddingLeft: 12 }}
                 />
                 <div className="md-input-actions">
@@ -720,34 +990,20 @@ const MeetingDetail = ({ go, ctx }) => {
                     {chatInput.trim() ? (
                       <button
                         className="toggle send-toggle"
-                        onClick={() => {
-                          ctx.toast(`Asked Summit: “${chatInput}”`);
-                          setChatInput('');
-                        }}
+                        onClick={() => sendChatMessage(chatInput)}
                         aria-label="Send"
                       >
                         <Icons.Send size={13} />
                       </button>
                     ) : (
                       <button
-                        className={`toggle ${recState === 'stopping' ? 'stopping' : ''}`}
-                        onClick={() => {
-                          if (recState === 'recording') {
-                            setRecState('stopping');
-                          } else {
-                            ctx.toast('Recording stopped — processing transcript…');
-                            setRecState('recording');
-                          }
-                        }}
-                        aria-label={recState === 'recording' ? 'Stop' : 'Confirm stop'}
+                        className="toggle"
+                        onClick={() => setRecPanelOpen(o => !o)}
+                        aria-label="Record transcript"
                       >
-                        {recState === 'recording' ? (
-                          <div className="wave">
-                            <span className="b" /><span className="b" /><span className="b" />
-                          </div>
-                        ) : (
-                          <span className="sq" />
-                        )}
+                        <div className="wave">
+                          <span className="b" /><span className="b" /><span className="b" />
+                        </div>
                       </button>
                     )}
                     <button className="chev" aria-label={recPanelOpen ? 'Collapse' : 'Expand'} onClick={() => setRecPanelOpen(o => !o)}>
@@ -770,36 +1026,45 @@ const MeetingDetail = ({ go, ctx }) => {
           <div className="nb-body">
             <div className="nb-studio-grid">
               {STUDIO_TILES.map((t, i) => (
-                <button key={i} className="studio-tile">
+                <button
+                  key={i}
+                  className="studio-tile"
+                  onClick={() => generateDoc(t.type, t.label)}
+                  disabled={generating || !meetingId}
+                  style={generating === t.type ? { opacity: 0.6 } : {}}
+                >
                   <div className="row">
-                    {t.ico}
+                    {generating === t.type ? <span className="thinking-dots" style={{transform:'scale(0.7)'}}><span/><span/><span/></span> : t.ico}
                     <Icons.Chevron size={12} dir="right"/>
                   </div>
                   <div>
-                    <div className="label">{t.label}</div>
+                    <div className="label">{generating === t.type ? 'Generating...' : t.label}</div>
                     <div className="tile-sub">{t.sub}</div>
                   </div>
                 </button>
               ))}
             </div>
 
-            <div className="nb-section-h">Generated</div>
-
-            {STUDIO_ITEMS.map((it, i) => (
-              <button key={i} className="studio-item" onClick={() => setDocOpen(it.doc)}>
-                <span className="ico">{it.ico}</span>
-                <div className="body">
-                  <div className="name">{it.name}</div>
-                  <div className="sub">{it.sub}</div>
-                </div>
-                <span className="more"><Icons.More size={14}/></span>
-              </button>
-            ))}
+            {generatedDocs.length > 0 && (
+              <>
+                <div className="nb-section-h">Generated</div>
+                {generatedDocs.map((doc, i) => (
+                  <button key={i} className="studio-item" onClick={() => generateDoc(doc.type, doc.label)}>
+                    <span className="ico"><Icons.Doc size={14}/></span>
+                    <div className="body">
+                      <div className="name">{doc.label}</div>
+                      <div className="sub">Downloaded · {doc.time}</div>
+                    </div>
+                    <span className="more"><Icons.More size={14}/></span>
+                  </button>
+                ))}
+              </>
+            )}
           </div>
         </div>
       </div>
 
-      <AddSourceModal   open={addOpen}      onClose={() => setAddOpen(false)} />
+      <AddSourceModal   open={addOpen}      onClose={() => setAddOpen(false)} onUpload={handleFileUpload} />
       <ShareModal       open={shareOpen}    onClose={() => setShareOpen(false)} />
       <DocViewerModal   open={!!docOpen}    name={docOpen} onClose={() => setDocOpen(null)} />
     </div>
