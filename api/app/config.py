@@ -27,7 +27,13 @@ class Settings(BaseSettings):
     groq_api_key: str | None = None
     gemini_api_key: str | None = None
 
-    # Database
+    # MongoDB
+    mongo_url: str = "mongodb://localhost:27017/summit"
+
+    # Redis
+    redis_url: str = "redis://localhost:6379/0"
+
+    # SQLite (fallback / legacy)
     database_url: str = "sqlite+aiosqlite:///./data/summit.db"
 
     # Storage

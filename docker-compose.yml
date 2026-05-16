@@ -1,4 +1,5 @@
 services:
+  # ── FastAPI Backend ──
   api:
     build:
       context: ./api
@@ -13,13 +14,61 @@ services:
       APP_ENV: development
       HOST: 0.0.0.0
       PORT: 8000
+      MONGO_URL: mongodb://mongo:27017/summit
+      REDIS_URL: redis://redis:6379/0
     volumes:
       - ./api/app:/app/app
       - ./api/tests:/app/tests
+      - api-data:/app/data
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8000/health"]
       interval: 30s
       timeout: 3s
       retries: 3
       start_period: 10s
+
+  # ── MongoDB ──
+  mongo:
+    image: mongo:7
+    container_name: summit-mongo
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: summit
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.runCommand('ping').ok", "--quiet"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── Redis (cache + pub/sub) ──
+  redis:
+    image: redis:7-alpine
+    container_name: summit-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  api-data:
+  mongo-data:
+  redis-data:
