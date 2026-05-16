@@ -1,23 +1,50 @@
-// app.jsx — root router + scaled stage + theme
+// app.jsx — root router with hash-based URLs + theme
 
-const { useState, useEffect, useLayoutEffect, useRef } = React;
+const { useState, useEffect, useRef } = React;
+
+// ── Hash router helpers ──
+function parseHash() {
+  const hash = window.location.hash.replace(/^#\/?/, '') || '';
+  const parts = hash.split('/');
+  // #/ → home
+  // #/projects/:id → dashboard
+  // #/projects/:id/summit → summit
+  // #/projects/:id/meetings → meetings
+  // #/projects/:id/meeting → meeting detail
+  if (parts[0] === 'projects' && parts[1]) {
+    const projectId = decodeURIComponent(parts[1]);
+    const sub = parts[2] || 'dashboard';
+    return { route: sub, projectId };
+  }
+  return { route: 'home', projectId: null };
+}
+
+function buildHash(route, projectId) {
+  if (route === 'home' || !projectId) return '#/';
+  return '#/projects/' + encodeURIComponent(projectId) + (route === 'dashboard' ? '' : '/' + route);
+}
 
 function App() {
-  const [route, setRoute] = useState('home');
-  const [currentProject, setCurrentProject] = useState(null);
-  const [summitMode, setSummitMode] = useState('voice'); // 'voice' | 'chat'
+  const [dataLoaded, setDataLoaded] = useState(false);
+  useEffect(() => { onDataReady(() => setDataLoaded(true)); }, []);
+
+  // Parse initial route from URL hash
+  const [navState, setNavState] = useState(parseHash);
+
+  const route = navState.route;
+  const currentProject = navState.projectId;
+
+  const [summitMode, setSummitMode] = useState('voice');
   const [theme, setTheme] = useState(() => {
     try { return localStorage.getItem('summit-theme') || 'dark'; }
     catch { return 'dark'; }
   });
   const [searchOpen, setSearchOpen] = useState(false);
-
-  // Global overlay state
   const [notifOpen, setNotifOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [newProjOpen, setNewProjOpen] = useState(false);
-  const [recording, setRecording] = useState(null); // { startedAt } | null
+  const [recording, setRecording] = useState(null);
   const [startMeetingOpen, setStartMeetingOpen] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -26,19 +53,19 @@ function App() {
     setTimeout(() => setToast(null), ms);
   };
 
+  const openStartMeeting = () => setStartMeetingOpen(true);
+
   const startRecording = () => {
     setRecording({ startedAt: Date.now() });
-    showToast('Recording started — capturing mic & system audio');
+    showToast('Recording started');
   };
-
-  const openStartMeeting = () => setStartMeetingOpen(true);
 
   const stopRecording = () => {
     setRecording(null);
-    showToast('Stopped — Summit is processing the transcript…');
+    showToast('Stopped — processing transcript...');
     setTimeout(() => {
-      setRoute('meeting');
-      showToast('Meeting ready — transcript + 6 docs generated');
+      navigate('meeting', currentProject);
+      showToast('Meeting ready');
     }, 1200);
   };
 
@@ -46,26 +73,35 @@ function App() {
     try { localStorage.setItem('summit-theme', theme); } catch {}
   }, [theme]);
 
-  const goToProject = (projectId, screen = 'dashboard') => {
-    setCurrentProject(projectId);
-    setRoute(screen);
+  // ── Navigation — updates hash + state ──
+  const navigate = (screen, projectId) => {
+    const hash = buildHash(screen, projectId);
+    window.location.hash = hash;
+    setNavState({ route: screen, projectId: projectId || null });
   };
 
+  const goToProject = (projectId, screen = 'dashboard') => navigate(screen, projectId);
+
   const goRoute = (screen) => {
-    if (screen === 'home') setCurrentProject(null);
-    setRoute(screen);
+    if (screen === 'home') navigate('home', null);
+    else navigate(screen, currentProject);
   };
 
   const setTab = (tab) => {
-    if (tab === 'Dashboard') setRoute('dashboard');
-    else if (tab === 'Summit') setRoute('summit');
-    else setRoute('meetings');
+    const tabMap = { 'Dashboard': 'dashboard', 'Summit': 'summit', 'Meetings': 'meetings' };
+    navigate(tabMap[tab] || 'dashboard', currentProject);
   };
+
+  // Listen for browser back/forward
+  useEffect(() => {
+    const onHash = () => setNavState(parseHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
 
   const canvasRef = useRef(null);
 
-  // No scaling — canvas fills viewport via CSS
-
+  // Keyboard shortcuts
   useEffect(() => {
     const h = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -103,6 +139,19 @@ function App() {
     goToProject,
   };
 
+  if (!dataLoaded) {
+    return (
+      <div className="stage" data-bg={theme}>
+        <div className="canvas" data-theme={theme} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>
+          <div style={{ textAlign: 'center', color: 'hsl(var(--muted-foreground))' }}>
+            <div style={{ font: '500 14px Inter', marginBottom: 8 }}>Loading Summit...</div>
+            <span className="thinking-dots"><span/><span/><span/></span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="stage" data-bg={theme}>
       <div className="canvas" data-theme={theme} ref={canvasRef}>
@@ -121,14 +170,49 @@ function App() {
         <NotificationsPopover open={notifOpen}  onClose={() => setNotifOpen(false)} />
         <AvatarMenu          open={avatarOpen} onClose={() => setAvatarOpen(false)} onSettings={() => setSettingsOpen(true)} />
         <NewProjectModal     open={newProjOpen} onClose={() => setNewProjOpen(false)}
-                              onCreate={(p) => showToast(`Project “${p.name}” created`)} />
+                              onCreate={async (p) => {
+                                const catMap = { saas: 'saas', media: 'media', web: 'web-service' };
+                                try {
+                                  const res = await fetch('/api/projects', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ name: p.name, category: catMap[p.kind] || 'other', description: p.desc }),
+                                  });
+                                  const data = await res.json();
+                                  await fetch('/api/meetings', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ project_id: data.id, title: 'First Meeting', type: 'in_person' }),
+                                  });
+                                  await loadData();
+                                  showToast('Project "' + p.name + '" created');
+                                  goToProject(data.id, 'dashboard');
+                                } catch (err) {
+                                  showToast('Error creating project');
+                                }
+                              }} />
         <SettingsModal       open={settingsOpen} onClose={() => setSettingsOpen(false)} ctx={ctx} />
 
         <StartMeetingModal
           open={startMeetingOpen}
           onClose={() => setStartMeetingOpen(false)}
           ctx={ctx}
-          onStart={(cfg) => { showToast(`Meeting “${cfg.name}” created · ${cfg.people} people · ${cfg.mode}`); setRoute('meeting'); }}
+          onStart={async (cfg) => {
+            try {
+              const pid = currentProject || (PROJECTS[0] && PROJECTS[0].id);
+              if (!pid) { showToast('Create a project first'); return; }
+              const res = await fetch('/api/meetings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ project_id: pid, title: cfg.name || 'New Meeting', type: cfg.mode === 'online' ? 'online' : 'in_person' }),
+              });
+              await loadData();
+              showToast('Meeting "' + (cfg.name || 'New Meeting') + '" created');
+              navigate('meeting', pid);
+            } catch (err) {
+              showToast('Error creating meeting');
+            }
+          }}
         />
 
         <RecordingBar on={!!recording} startedAt={recording?.startedAt || 0} onStop={stopRecording} />

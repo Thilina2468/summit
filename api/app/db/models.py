@@ -6,7 +6,7 @@ from sqlmodel import Field, SQLModel
 
 
 def _now() -> str:
-    return datetime.utcnow().isoformat()
+    return datetime.now().isoformat()
 
 
 # ── Projects ──

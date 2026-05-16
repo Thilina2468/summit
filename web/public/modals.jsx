@@ -608,7 +608,7 @@ const Toast = ({ message }) => {
 };
 
 /* ============ Recording Panel — live transcription with speaker bubbles ============ */
-const RecordingPanel = ({ open, onClose, meetingId, projectId, onSessionEnd }) => {
+const RecordingPanel = React.forwardRef(({ open, onClose, meetingId, projectId, onSessionEnd, onRecordingChange }, ref) => {
   const [tick, setTick] = useMS(0);
   const [recording, setRecording] = useMS(false);
   const [saving, setSaving] = useMS(false);
@@ -622,6 +622,10 @@ const RecordingPanel = ({ open, onClose, meetingId, projectId, onSessionEnd }) =
   const levelCtxRef = React.useRef(null);
   const scrollRef = React.useRef(null);
   useEscape(open, onClose);
+
+  React.useEffect(() => {
+    if (onRecordingChange) onRecordingChange(recording);
+  }, [recording]);
 
   // Speaker colors
   const spkColors = ['hsl(var(--indigo))', '#10b981', '#f59e0b', '#ef4444'];
@@ -822,6 +826,8 @@ const RecordingPanel = ({ open, onClose, meetingId, projectId, onSessionEnd }) =
     onClose();
   };
 
+  React.useImperativeHandle(ref, () => ({ startRec, endSession }));
+
   if (!open) return null;
   const mm = String(Math.floor(tick / 60)).padStart(2, '0');
   const ss = String(tick % 60).padStart(2, '0');
@@ -839,18 +845,7 @@ const RecordingPanel = ({ open, onClose, meetingId, projectId, onSessionEnd }) =
           {hasSegments && <span style={{ font: '400 10px Inter', color: 'hsl(var(--muted-foreground))' }}>{allSegments.length} segments</span>}
         </div>
         <div className="ico-grp">
-          <button className="ic-btn" aria-label="Copy" onClick={() => {
-            navigator.clipboard?.writeText(allSegments.map(s => '[' + s.speaker + '] ' + s.text).join('\n'));
-          }}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-            </svg>
-          </button>
-          {hasSegments && !recording && (
-            <button className="ic-btn" style={{ background: 'hsl(var(--indigo))', color: '#fff', borderRadius: 6, padding: '3px 10px', font: '500 10px Inter' }} onClick={endSession}>
-              {saving ? 'Saving...' : 'End & Save'}
-            </button>
-          )}
+          {saving && <span style={{ font: '400 10px Inter', color: 'hsl(var(--muted-foreground))' }}>Saving...</span>}
           <button className="ic-btn" aria-label="Minimize" onClick={onClose}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 12h14"/></svg>
           </button>
@@ -860,8 +855,8 @@ const RecordingPanel = ({ open, onClose, meetingId, projectId, onSessionEnd }) =
       <div className="rec-panel-body" style={{ padding: 0 }}>
         <div ref={scrollRef} style={{ maxHeight: 220, overflowY: 'auto', padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 4 }}>
           {!hasSegments && !recording && (
-            <div style={{ font: '450 12px/1.5 Inter', color: 'hsl(var(--muted-foreground))', textAlign: 'center', padding: '16px 0' }}>
-              Hit record to start. Speakers appear as they talk.
+            <div style={{ font: '450 12px/1.5 Inter', color: 'hsl(var(--muted-foreground))', padding: '4px 0' }}>
+              Press the mic below to start. Speakers appear as they talk.
             </div>
           )}
 
@@ -916,27 +911,13 @@ const RecordingPanel = ({ open, onClose, meetingId, projectId, onSessionEnd }) =
           )}
         </div>
 
-        <div style={{ borderTop: '1px solid hsl(var(--border))', padding: '6px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, font: '400 10px Inter', color: 'hsl(var(--muted-foreground))' }}>
-            Always get consent when transcribing.
-          </div>
-          <div style={{ display: 'flex', gap: 6 }}>
-            {!recording && (
-              <button onClick={startRec} style={{ background: 'hsl(var(--indigo))', color: '#fff', border: 'none', borderRadius: 6, padding: '4px 12px', font: '500 10px Inter', cursor: 'pointer' }}>
-                {hasSegments ? 'Resume' : 'Record'}
-              </button>
-            )}
-            {recording && (
-              <button onClick={pauseRec} style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--foreground))', border: 'none', borderRadius: 6, padding: '4px 12px', font: '500 10px Inter', cursor: 'pointer' }}>
-                Pause
-              </button>
-            )}
-          </div>
+        <div style={{ marginTop: 'auto', borderTop: '1px solid hsl(var(--border))', padding: '6px 12px', font: '400 10px Inter', color: 'hsl(var(--muted-foreground))' }}>
+          Always get consent when transcribing.
         </div>
       </div>
     </div>
   );
-};
+});
 
 Object.assign(window, {
   NotificationsPopover, AvatarMenu, NewProjectModal,

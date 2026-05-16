@@ -86,7 +86,7 @@ function SearchDialog({ open, onClose, onNavigate }) {
         <div className="search-body">
           {groups.length === 0 && (
             <div style={{ padding: 32, textAlign: 'center', color: 'hsl(var(--muted-foreground))', font: '450 13px/1.4 Inter' }}>
-              No results for “{q}”
+              No results for "{q}"
             </div>
           )}
           {groups.map(g => (
