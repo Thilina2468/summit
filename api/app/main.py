@@ -1,16 +1,30 @@
+"""Summit API — FastAPI backend with Groq AI."""
+
+from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
 
 from app import __version__
 from app.config import get_settings
+from app.db.engine import init_db
 
 settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    await init_db()
+    print(f"[OK] Database initialized")
+    yield
+
 
 app = FastAPI(
     title="summit",
     version=__version__,
-    description="Local backend for the summit meeting summariser.",
+    description="AI meeting intelligence backend — Groq + Gemini powered.",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -21,18 +35,27 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Register routes
+from app.routes.projects import router as projects_router
+from app.routes.meetings import router as meetings_router
+from app.routes.chat import router as chat_router
+from app.routes.search import router as search_router
+from app.routes.finalize import router as finalize_router
+from app.routes.stats import router as stats_router
 
-class HealthResponse(BaseModel):
-    status: str
-    version: str
-    env: str
+app.include_router(projects_router)
+app.include_router(meetings_router)
+app.include_router(chat_router)
+app.include_router(search_router)
+app.include_router(finalize_router)
+app.include_router(stats_router)
 
 
-@app.get("/health", response_model=HealthResponse, tags=["meta"])
-def health() -> HealthResponse:
-    return HealthResponse(status="ok", version=__version__, env=settings.app_env)
+@app.get("/health", tags=["meta"])
+def health() -> dict:
+    return {"status": "ok", "version": __version__, "env": settings.app_env}
 
 
 @app.get("/", tags=["meta"])
-def root() -> dict[str, str]:
-    return {"name": "summit", "version": __version__}
+def root() -> dict:
+    return {"name": "summit", "version": __version__, "provider": settings.ai_provider}

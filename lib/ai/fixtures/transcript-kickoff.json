@@ -1,0 +1,142 @@
+{
+  "segments": [
+    {
+      "id": "seg_fixture_001",
+      "startMs": 0,
+      "endMs": 8500,
+      "speaker": "Priya",
+      "text": "Alright everyone, let's kick off. We have three items on the agenda: the pricing model, the Q3 launch timeline, and the new onboarding flow.",
+      "confidence": 0.94
+    },
+    {
+      "id": "seg_fixture_002",
+      "startMs": 9000,
+      "endMs": 18000,
+      "speaker": "Dex",
+      "text": "On pricing, I've been looking at the numbers. The per-meeting model is confusing for buyers. I think we should switch to a flat per-seat rate.",
+      "confidence": 0.92
+    },
+    {
+      "id": "seg_fixture_003",
+      "startMs": 18500,
+      "endMs": 26000,
+      "speaker": "Priya",
+      "text": "I agree. Let's go with ninety-nine dollars per seat per month. That's competitive and simpler to explain. Any objections?",
+      "confidence": 0.95
+    },
+    {
+      "id": "seg_fixture_004",
+      "startMs": 26500,
+      "endMs": 34000,
+      "speaker": "Sara",
+      "text": "No objections on the price point, but we need to decide on the trial period. I'd suggest fourteen days, no credit card required.",
+      "confidence": 0.91
+    },
+    {
+      "id": "seg_fixture_005",
+      "startMs": 34500,
+      "endMs": 42000,
+      "speaker": "Dex",
+      "text": "Fourteen days works. I'll update the billing integration by Friday. We're using Stripe, so the change is straightforward.",
+      "confidence": 0.93
+    },
+    {
+      "id": "seg_fixture_006",
+      "startMs": 42500,
+      "endMs": 52000,
+      "speaker": "Priya",
+      "text": "Great. Moving to Q3 timeline. We originally said August first for the beta launch. Are we still on track?",
+      "confidence": 0.96
+    },
+    {
+      "id": "seg_fixture_007",
+      "startMs": 52500,
+      "endMs": 63000,
+      "speaker": "Adel",
+      "text": "The backend is on schedule, but the onboarding flow redesign is taking longer than expected. I think we need two more weeks. That pushes the beta to August fifteenth.",
+      "confidence": 0.90
+    },
+    {
+      "id": "seg_fixture_008",
+      "startMs": 63500,
+      "endMs": 72000,
+      "speaker": "Priya",
+      "text": "August fifteenth it is. Adel, can you have the onboarding wireframes ready by next Monday for review?",
+      "confidence": 0.94
+    },
+    {
+      "id": "seg_fixture_009",
+      "startMs": 72500,
+      "endMs": 78000,
+      "speaker": "Adel",
+      "text": "Yes, I'll have the wireframes done by Monday. I'll share them in the design channel.",
+      "confidence": 0.95
+    },
+    {
+      "id": "seg_fixture_010",
+      "startMs": 78500,
+      "endMs": 88000,
+      "speaker": "Sara",
+      "text": "One concern — we're blocked on the SSO integration. The vendor hasn't responded to our API access request in two weeks. That could delay enterprise features.",
+      "confidence": 0.92
+    },
+    {
+      "id": "seg_fixture_011",
+      "startMs": 88500,
+      "endMs": 96000,
+      "speaker": "Priya",
+      "text": "That's a real blocker. Sara, can you escalate through their sales team? Let's set a deadline — if we don't hear back by next Friday, we'll evaluate alternatives.",
+      "confidence": 0.93
+    },
+    {
+      "id": "seg_fixture_012",
+      "startMs": 96500,
+      "endMs": 105000,
+      "speaker": "Sara",
+      "text": "I'll reach out to their VP of partnerships today. Worst case, we can use Auth0 as a fallback for the enterprise SSO.",
+      "confidence": 0.91
+    },
+    {
+      "id": "seg_fixture_013",
+      "startMs": 105500,
+      "endMs": 115000,
+      "speaker": "Dex",
+      "text": "Quick update on the risk side — we've had three customers ask about GDPR compliance this week. We need to prioritize the data residency feature or we'll lose those deals.",
+      "confidence": 0.89
+    },
+    {
+      "id": "seg_fixture_014",
+      "startMs": 115500,
+      "endMs": 125000,
+      "speaker": "Priya",
+      "text": "Agreed. Let's add EU data residency to the Q3 scope. Dex, can you draft a one-pager on what's needed by end of week?",
+      "confidence": 0.94
+    },
+    {
+      "id": "seg_fixture_015",
+      "startMs": 125500,
+      "endMs": 132000,
+      "speaker": "Dex",
+      "text": "Will do. I'll have the GDPR one-pager ready by Thursday.",
+      "confidence": 0.95
+    },
+    {
+      "id": "seg_fixture_016",
+      "startMs": 132500,
+      "endMs": 140000,
+      "speaker": "Priya",
+      "text": "Perfect. To summarize: flat pricing at ninety-nine per seat, beta pushed to August fifteenth, onboarding wireframes Monday, SSO escalation today, GDPR one-pager Thursday. Anything else?",
+      "confidence": 0.96
+    },
+    {
+      "id": "seg_fixture_017",
+      "startMs": 140500,
+      "endMs": 145000,
+      "speaker": "All",
+      "text": "Nope, we're good. Thanks everyone.",
+      "confidence": 0.88
+    }
+  ],
+  "language": "en",
+  "durationMs": 145000
+}

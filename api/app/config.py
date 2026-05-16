@@ -5,8 +5,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Runtime configuration. All values come from env vars."""
-
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -15,7 +13,7 @@ class Settings(BaseSettings):
     )
 
     app_env: Literal["development", "production", "test"] = "development"
-    host: str = "0.0.0.0"  # noqa: S104 — bound in container; compose maps to 127.0.0.1
+    host: str = "0.0.0.0"  # noqa: S104
     port: int = 8000
 
     cors_origins: list[str] = [
@@ -24,10 +22,17 @@ class Settings(BaseSettings):
         "tauri://localhost",
     ]
 
-    anthropic_api_key: str | None = None
-    openai_api_key: str | None = None
-    deepgram_api_key: str | None = None
-    assemblyai_api_key: str | None = None
+    # AI
+    ai_provider: Literal["groq", "gemini", "ollama"] = "groq"
+    groq_api_key: str | None = None
+    gemini_api_key: str | None = None
+
+    # Database
+    database_url: str = "sqlite+aiosqlite:///./data/summit.db"
+
+    # Storage
+    storage_provider: Literal["local", "r2"] = "local"
+    storage_path: str = "./data/storage"
 
 
 @lru_cache(maxsize=1)
