@@ -17,6 +17,7 @@ import os
 import tempfile
 import time
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -222,6 +223,23 @@ async def _save_user_message(
     return mid
 
 
+def _persist_voice_audio(conv_id: str, msg_id: str, audio: bytes, mime: str) -> Path | None:
+    """Write uploaded audio under {storage_path}/voice/{conv_id}/{msg_id}.{ext}.
+
+    Best-effort: persistence failures are logged and swallowed so the user still
+    gets their answer. Returns the path written, or None on failure.
+    """
+    ext = _ext_from_mime(mime)
+    target = Path(get_settings().storage_path) / "voice" / conv_id / f"{msg_id}.{ext}"
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(audio)
+        return target
+    except OSError as exc:
+        print(f"[VOICE] failed to persist audio at {target}: {exc}")
+        return None
+
+
 async def _stream_answer(
     *,
     provider: Any,
@@ -288,7 +306,11 @@ async def voice_chat(
         return {"error": "No speech detected", "transcription": ""}
 
     conv_id = await _get_or_create_conversation(session, project_id)
-    await _save_user_message(session, conv_id, "voice", question)
+    msg_id = await _save_user_message(session, conv_id, "voice", question)
+
+    saved = _persist_voice_audio(conv_id, msg_id, audio_bytes, mime)
+    if saved:
+        print(f"   [OK] Audio persisted to {saved}")
 
     print("   [STEP] Building RAG context…")
     context_parts = await _build_rag_context(session, project_id, question)
