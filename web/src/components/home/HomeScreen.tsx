@@ -14,8 +14,8 @@ interface Props {
 
 export function HomeScreen({ theme, onToggleTheme, onSearch, onNavigate }: Props) {
   const [filter, setFilter] = useState("All");
-  const { data: projects } = useApi(() => listProjects(), []);
-  const { data: meetings } = useApi(() => listMeetings(), []);
+  const { data: projects } = useApi(() => listProjects());
+  const { data: meetings } = useApi(() => listMeetings());
 
   const filters = ["All", "Saas", "Media", "Web Service"];
   const filtered =

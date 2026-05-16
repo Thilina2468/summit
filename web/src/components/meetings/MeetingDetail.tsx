@@ -15,10 +15,10 @@ interface Props {
 }
 
 export function MeetingDetail({ meetingId, theme, onToggleTheme, onSearch, onNavigate }: Props) {
-  const { data, status } = useApi(() => getMeetingDetail(meetingId), [meetingId]);
+  const { data, status } = useApi(() => getMeetingDetail(meetingId));
   const [chatOpen, setChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
-  const [chatMessages, setChatMessages] = useState<Array<{ role: string; content: string }>>([]);
+  const [chatMessages, setChatMessages] = useState<{ role: string; content: string }[]>([]);
   const [streaming, setStreaming] = useState(false);
 
   const handleChat = async () => {
@@ -194,9 +194,9 @@ export function MeetingDetail({ meetingId, theme, onToggleTheme, onSearch, onNav
               placeholder="Ask about this meeting…"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleChat()}
+              onKeyDown={(e) => { if (e.key === "Enter") void handleChat(); }}
             />
-            <button onClick={handleChat} disabled={streaming}>
+            <button onClick={() => void handleChat()} disabled={streaming}>
               <Send size={13} />
             </button>
           </div>

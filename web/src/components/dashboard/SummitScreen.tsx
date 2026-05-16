@@ -15,8 +15,8 @@ interface Props {
 }
 
 export function SummitScreen({ theme, onToggleTheme, onSearch, onNavigate, onTab }: Props) {
-  const { data: projects } = useApi(() => listProjects(), []);
-  const { data: meetings } = useApi(() => listMeetings(), []);
+  const { data: projects } = useApi(() => listProjects());
+  const { data: meetings } = useApi(() => listMeetings());
 
   return (
     <div className="screen">

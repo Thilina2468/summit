@@ -15,8 +15,8 @@ interface Props {
 }
 
 export function DashboardScreen({ theme, onToggleTheme, onSearch, onNavigate, onTab }: Props) {
-  const { data: projects } = useApi(() => listProjects(), []);
-  const { data: meetings } = useApi(() => listMeetings(), []);
+  const { data: projects } = useApi(() => listProjects());
+  const { data: meetings } = useApi(() => listMeetings());
 
   const totalMeetings = meetings?.length ?? 0;
   const totalProjects = projects?.length ?? 0;

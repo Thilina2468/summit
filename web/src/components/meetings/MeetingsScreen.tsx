@@ -23,7 +23,7 @@ export function MeetingsScreen({
   onTab,
   onMeeting,
 }: Props) {
-  const { data: meetings, status } = useApi(() => listMeetings(), []);
+  const { data: meetings, status } = useApi(() => listMeetings());
 
   return (
     <div className="screen">

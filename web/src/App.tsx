@@ -10,9 +10,9 @@ type Route = "home" | "dashboard" | "summit" | "meetings" | "meeting";
 
 export function App() {
   const [route, setRoute] = useState<Route>("home");
-  const [currentProject, setCurrentProject] = useState<string | null>(null);
+  const [_currentProject, setCurrentProject] = useState<string | null>(null);
   const [currentMeeting, setCurrentMeeting] = useState<string | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [_searchOpen, setSearchOpen] = useState(false);
   const { theme, toggle } = useTheme();
 
   const navigate = (r: string, id?: string) => {

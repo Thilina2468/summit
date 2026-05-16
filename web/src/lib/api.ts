@@ -3,6 +3,7 @@
  */
 import type { Project, Meeting, MeetingDetail, SearchResult, ProjectStats } from "@/types";
 
+// eslint-disable-next-line @typescript-eslint/dot-notation
 const RAW = (import.meta.env["VITE_API_URL"] ?? "/api") as string;
 const BASE = RAW.replace(/\/$/, "");
 
@@ -13,7 +14,7 @@ function url(path: string): string {
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(url(path));
   if (!res.ok) throw new Error(`GET ${path} → ${res.status}`);
-  return res.json();
+  return res.json() as Promise<T>;
 }
 
 async function post<T>(path: string, body?: unknown): Promise<T> {
@@ -24,12 +25,12 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
   if (body) init.body = JSON.stringify(body);
   const res = await fetch(url(path), init);
   if (!res.ok) throw new Error(`POST ${path} → ${res.status}`);
-  return res.json();
+  return res.json() as Promise<T>;
 }
 
 async function del<T>(path: string): Promise<T> {
   const res = await fetch(url(path), { method: "DELETE" });
-  return res.json();
+  return res.json() as Promise<T>;
 }
 
 // ── Projects ──
