@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
 
         const latency = Date.now() - chatStart;
         await appendMessage({ conversationId: convId, role: 'assistant', content: fullResponse });
-        await recordAICall({ feature: 'chat', model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: latency });
+        await recordAICall({ feature: 'chat', model: provider.name === 'groq' ? 'llama-3.3-70b' : provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: latency });
 
         console.log(`   ✅ Response: ${fullResponse.length} chars in ${latency}ms`);
         console.log(`   📝 "${fullResponse.slice(0, 100)}${fullResponse.length > 100 ? '…' : ''}"`);

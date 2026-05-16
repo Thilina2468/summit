@@ -78,7 +78,7 @@ export async function processMeeting(
     });
 
     log(meetingId, 'transcribe', `✅ Done in ${transcribeMs}ms — ${transcriptResult.segments.length} segments, ${transcriptResult.language ?? 'en'}, ${transcriptResult.durationMs ? Math.round(transcriptResult.durationMs / 1000) + 's' : '?s'} duration`);
-    await recordAICall({ feature: 'transcribe', model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'whisper/fixture', latencyMs: transcribeMs, meetingId });
+    await recordAICall({ feature: 'transcribe', model: provider.name === 'groq' ? 'whisper-large-v3-turbo' : provider.name === 'gemini' ? 'gemini-2.5-flash' : 'whisper/fixture', latencyMs: transcribeMs, meetingId });
 
     // Assign IDs and insert segments
     const segments = transcriptResult.segments.map((s) => ({
@@ -89,12 +89,17 @@ export async function processMeeting(
       embedding: null as string | null,
     }));
 
-    await bulkInsertSegments(segments);
-    log(meetingId, 'db', `Inserted ${segments.length} transcript segments`);
+    // Use unique IDs — never reuse fixture IDs across meetings
+    const uniqueSegments = segments.map((s) => ({
+      ...s,
+      id: segmentId(), // Always generate fresh IDs
+    }));
+    await bulkInsertSegments(uniqueSegments);
+    log(meetingId, 'db', `Inserted ${uniqueSegments.length} transcript segments`);
 
     // ── Step 3: Speaker stats ──
     const speakerStats = new Map<string, { talkMs: number; turns: number }>();
-    for (const seg of segments) {
+    for (const seg of uniqueSegments) {
       const existing = speakerStats.get(seg.speaker) ?? { talkMs: 0, turns: 0 };
       existing.talkMs += seg.endMs - seg.startMs;
       existing.turns += 1;
@@ -108,21 +113,21 @@ export async function processMeeting(
 
     // ── Step 4: Embeddings ──
     onProgress?.('embedding');
-    log(meetingId, 'embed', `Embedding ${segments.length} segments…`);
-    const texts = segments.map((s) => s.text);
+    log(meetingId, 'embed', `Embedding ${uniqueSegments.length} segments…`);
+    const texts = uniqueSegments.map((s) => s.text);
     const { result: embeddings, ms: embedMs } = await timed(() => provider.embed(texts));
 
     let embeddedCount = 0;
-    for (let i = 0; i < segments.length; i++) {
-      const seg = segments[i]!;
+    for (let i = 0; i < uniqueSegments.length; i++) {
+      const seg = uniqueSegments[i]!;
       const vec = embeddings[i];
       if (vec) {
         await updateSegmentEmbedding(seg.id, JSON.stringify(vec));
         embeddedCount++;
       }
     }
-    log(meetingId, 'embed', `✅ Done in ${embedMs}ms — ${embeddedCount}/${segments.length} embedded (dim=${embeddings[0]?.length ?? 0})`);
-    await recordAICall({ feature: 'embed', model: provider.name === 'gemini' ? 'gemini-embedding-001' : 'nomic-embed-text', latencyMs: embedMs, meetingId });
+    log(meetingId, 'embed', `✅ Done in ${embedMs}ms — ${embeddedCount}/${uniqueSegments.length} embedded (dim=${embeddings[0]?.length ?? 0})`);
+    await recordAICall({ feature: 'embed', model: provider.name === 'groq' ? 'gemini-embedding-001' : provider.name === 'gemini' ? 'gemini-embedding-001' : 'nomic-embed-text', latencyMs: embedMs, meetingId });
 
     // ── Step 5: Topic classification ──
     onProgress?.('classifying');
@@ -133,7 +138,7 @@ export async function processMeeting(
       await linkMeetingTopic(meetingId, tid);
     }
     log(meetingId, 'topics', `✅ Done in ${topicMs}ms — [${topicNames.join(', ')}]`);
-    await recordAICall({ feature: 'classify_topics', model: provider.name === 'gemini' ? 'gemini-2.5-flash-lite' : 'qwen3:8b', latencyMs: topicMs, meetingId });
+    await recordAICall({ feature: 'classify_topics', model: provider.name === 'groq' ? 'llama-3.1-8b' : provider.name === 'gemini' ? 'gemini-2.5-flash-lite' : 'qwen3:8b', latencyMs: topicMs, meetingId });
 
     const speakers = [...speakerStats.keys()];
 
@@ -149,7 +154,7 @@ export async function processMeeting(
       });
     }
     log(meetingId, 'decisions', `✅ Done in ${decMs}ms — ${decisions.length} decisions: ${decisions.map(d => `"${d.statement.slice(0, 50)}…"`).join(', ')}`);
-    await recordAICall({ feature: 'extract_decisions', model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: decMs, meetingId });
+    await recordAICall({ feature: 'extract_decisions', model: provider.name === 'groq' ? 'llama-3.3-70b' : provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: decMs, meetingId });
 
     // ── Step 7: Action item extraction ──
     onProgress?.('extracting_actions');
@@ -163,7 +168,7 @@ export async function processMeeting(
       });
     }
     log(meetingId, 'actions', `✅ Done in ${actMs}ms — ${actionItems.length} items: ${actionItems.map(a => `"${a.title.slice(0, 40)}…" → ${a.ownerSpeaker ?? '?'}`).join(', ')}`);
-    await recordAICall({ feature: 'extract_actions', model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: actMs, meetingId });
+    await recordAICall({ feature: 'extract_actions', model: provider.name === 'groq' ? 'llama-3.3-70b' : provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: actMs, meetingId });
 
     // ── Step 8: Highlight extraction ──
     onProgress?.('extracting_highlights');
@@ -173,7 +178,7 @@ export async function processMeeting(
       await insertHighlight({ id: highlightId(), meetingId, startMs: h.startMs, endMs: h.endMs, label: h.label, rationale: h.rationale });
     }
     log(meetingId, 'highlights', `✅ Done in ${hlMs}ms — ${highlights.length} highlights`);
-    await recordAICall({ feature: 'extract_highlights', model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: hlMs, meetingId });
+    await recordAICall({ feature: 'extract_highlights', model: provider.name === 'groq' ? 'llama-3.3-70b' : provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: hlMs, meetingId });
 
     // ── Step 9: Blocker detection ──
     onProgress?.('detecting_blockers');
@@ -190,7 +195,7 @@ export async function processMeeting(
       }
     }
     log(meetingId, 'blockers', `✅ Done in ${blkMs}ms — ${detectedBlockers.length} detected, ${newBlockerCount} new, ${openBlockers.length} existing`);
-    await recordAICall({ feature: 'detect_blockers', model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: blkMs, meetingId });
+    await recordAICall({ feature: 'detect_blockers', model: provider.name === 'groq' ? 'llama-3.3-70b' : provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: blkMs, meetingId });
 
     // ── Step 10-11: Summarization ──
     onProgress?.('summarizing');
@@ -199,7 +204,7 @@ export async function processMeeting(
     const shortSummary = await provider.summarize(segments, 'short');
     await upsertFileVersion({ projectId: meeting.projectId, meetingId, kind: 'summary', title: `${meeting.title ?? 'Meeting'} — Summary`, content: detailedSummary });
     log(meetingId, 'summarize', `✅ Done in ${sumMs}ms — detailed: ${detailedSummary.length} chars, short: ${shortSummary.length} chars`);
-    await recordAICall({ feature: 'summarize', model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: sumMs, meetingId });
+    await recordAICall({ feature: 'summarize', model: provider.name === 'groq' ? 'llama-3.3-70b' : provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: sumMs, meetingId });
 
     // ── Step 12-13: Change detection ──
     onProgress?.('detecting_changes');
@@ -230,7 +235,7 @@ export async function processMeeting(
       await insertChange({ id: changeId(), projectId: meeting.projectId, meetingId, kind: c.kind, entityType: c.entityType, entityId: c.entityId, description: c.description, beforeSnapshot: c.beforeSnapshot, afterSnapshot: c.afterSnapshot });
     }
     log(meetingId, 'changes', `✅ Done in ${chgMs}ms — ${detectedChanges.length} changes detected`);
-    await recordAICall({ feature: 'detect_changes', model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: chgMs, meetingId });
+    await recordAICall({ feature: 'detect_changes', model: provider.name === 'groq' ? 'llama-3.3-70b' : provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: chgMs, meetingId });
 
     // ── Step 14: Update master ──
     onProgress?.('updating_master');
@@ -239,7 +244,7 @@ export async function processMeeting(
     const { result: newMaster, ms: masterMs } = await timed(() => provider.updateMaster(existingMaster?.content ?? '', currentEntities, priorContext));
     await upsertFileVersion({ projectId: meeting.projectId, kind: 'master', title: 'Master Document', content: newMaster });
     log(meetingId, 'master', `✅ Done in ${masterMs}ms — ${newMaster.length} chars (was ${existingMaster?.content?.length ?? 0})`);
-    await recordAICall({ feature: 'update_master', model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: masterMs, meetingId });
+    await recordAICall({ feature: 'update_master', model: provider.name === 'groq' ? 'llama-3.3-70b' : provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: masterMs, meetingId });
 
     // ── Step 15: PII redaction ──
     onProgress?.('redacting_pii');

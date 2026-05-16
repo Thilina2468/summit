@@ -4,8 +4,9 @@ import { z } from 'zod';
 export const env = createEnv({
   server: {
     DATABASE_URL: z.string().default('file:.data/summit.db'),
-    AI_PROVIDER: z.enum(['ollama', 'gemini']).default('gemini'),
-    GEMINI_API_KEY: z.string().min(1, 'GEMINI_API_KEY is required — get one free at https://aistudio.google.com/apikey'),
+    AI_PROVIDER: z.enum(['groq', 'gemini', 'ollama']).default('groq'),
+    GROQ_API_KEY: z.string().optional(),
+    GEMINI_API_KEY: z.string().optional(),
     OLLAMA_BASE_URL: z.string().default('http://localhost:11434'),
     OLLAMA_MODEL: z.string().default('qwen3:8b'),
     OLLAMA_EMBED_MODEL: z.string().default('nomic-embed-text'),
@@ -21,6 +22,7 @@ export const env = createEnv({
   runtimeEnv: {
     DATABASE_URL: process.env.DATABASE_URL,
     AI_PROVIDER: process.env.AI_PROVIDER,
+    GROQ_API_KEY: process.env.GROQ_API_KEY,
     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
     OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL,
     OLLAMA_MODEL: process.env.OLLAMA_MODEL,

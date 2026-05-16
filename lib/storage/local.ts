@@ -1,14 +1,13 @@
 import { mkdir, writeFile, readFile, unlink } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import type { StorageProvider } from './index';
 
 const BASE_DIR = join(process.cwd(), '.data', 'storage');
 
 export class LocalStorageProvider implements StorageProvider {
   async put(key: string, data: Buffer): Promise<void> {
-    const path = join(BASE_DIR, key);
-    const dir = path.substring(0, path.lastIndexOf('/'));
-    await mkdir(dir, { recursive: true });
+    const path = join(BASE_DIR, ...key.split('/'));
+    await mkdir(dirname(path), { recursive: true });
     await writeFile(path, data);
   }
 
