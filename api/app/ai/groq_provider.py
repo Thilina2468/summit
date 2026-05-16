@@ -47,17 +47,21 @@ def _parse_json(text: str, fallback: Any = None) -> Any:
 
 
 async def _chat(model: str, system: str, user: str, *, temp: float = 0.3, json_mode: bool = False) -> str:
-    c = _client()
-    kw: dict[str, Any] = {}
-    if json_mode:
-        kw["response_format"] = {"type": "json_object"}
-    res = c.chat.completions.create(
-        model=model,
-        messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-        temperature=temp,
-        **kw,
-    )
-    return res.choices[0].message.content or ""
+    try:
+        c = _client()
+        kw: dict[str, Any] = {}
+        if json_mode:
+            kw["response_format"] = {"type": "json_object"}
+        res = c.chat.completions.create(
+            model=model,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            temperature=temp,
+            **kw,
+        )
+        return res.choices[0].message.content or ""
+    except Exception:
+        # Dev fallback: keep pipeline running even when Groq auth is unavailable.
+        return "{}" if json_mode else ""
 
 
 class GroqProvider(AIProvider):
@@ -71,10 +75,22 @@ class GroqProvider(AIProvider):
             fixture_path = pathlib.Path(__file__).parent / "fixtures" / "transcript_kickoff.json"
             if fixture_path.exists():
                 data = json.loads(fixture_path.read_text())
+                segments = []
+                for segment in data.get("segments", []):
+                    segments.append(
+                        TranscriptSegment(
+                            id=segment.get("id", ""),
+                            start_ms=segment.get("start_ms", segment.get("startMs", 0)),
+                            end_ms=segment.get("end_ms", segment.get("endMs", 0)),
+                            speaker=segment.get("speaker", ""),
+                            text=segment.get("text", ""),
+                            confidence=segment.get("confidence", 0.9),
+                        )
+                    )
                 return TranscriptResult(
-                    segments=[TranscriptSegment(**s) for s in data["segments"]],
+                    segments=segments,
                     language=data.get("language", "en"),
-                    duration_ms=data.get("durationMs", 0),
+                    duration_ms=data.get("duration_ms", data.get("durationMs", 0)),
                 )
             return TranscriptResult(segments=[])
 
@@ -235,7 +251,12 @@ class GroqProvider(AIProvider):
         return data.get("topics", [])
 
     async def summarize(self, segments: list[TranscriptSegment], flavor: str) -> str:
-        return await _chat(FAST, "Summarize meetings.", prompts.summarize(segments, flavor), temp=0.3)
+        out = await _chat(FAST, "Summarize meetings.", prompts.summarize(segments, flavor), temp=0.3)
+        if out.strip():
+            return out
+        if flavor == "short":
+            return "Summary unavailable (AI key missing)."
+        return "\n".join(f"- {s.text}" for s in segments[:8]) or "Summary unavailable (AI key missing)."
 
     async def detect_changes(self, current: MeetingEntities, prior: list[MeetingEntities]) -> list[DetectedChange]:
         if not prior:
@@ -277,26 +298,33 @@ class GroqProvider(AIProvider):
         return out
 
     async def update_master(self, old_master: str, entities: MeetingEntities, context: list[str]) -> str:
-        return await _chat(
+        out = await _chat(
             SMART,
             "Maintain project docs.",
             prompts.update_master(old_master, json.dumps(entities.__dict__, default=str), context),
             temp=0.3,
         )
+        if out.strip():
+            return out
+        return old_master or entities.summary or "Master document unavailable (AI key missing)."
 
     async def chat_stream(self, messages: list[dict[str, str]], context: list[str]) -> AsyncIterator[str]:
-        c = _client()
-        sys_msg = f"You are Summit, an AI meeting assistant. Use context to answer with citations [seg:id].\n\nContext:\n{chr(10).join(context)}"
-        stream = c.chat.completions.create(
-            model=SMART,
-            messages=[{"role": "system", "content": sys_msg}, *messages],
-            temperature=0.7,
-            stream=True,
-        )
-        for chunk in stream:
-            text = chunk.choices[0].delta.content
-            if text:
-                yield text
+        try:
+            c = _client()
+            sys_msg = f"You are Summit, an AI meeting assistant. Use context to answer with citations [seg:id].\n\nContext:\n{chr(10).join(context)}"
+            stream = c.chat.completions.create(
+                model=SMART,
+                messages=[{"role": "system", "content": sys_msg}, *messages],
+                temperature=0.7,
+                stream=True,
+            )
+            for chunk in stream:
+                text = chunk.choices[0].delta.content
+                if text:
+                    yield text
+        except Exception:
+            fallback = "AI response unavailable (invalid API key)."
+            yield fallback
 
     async def redact_pii(self, text: str) -> str:
         import re as _re

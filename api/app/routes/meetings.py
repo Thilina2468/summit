@@ -85,7 +85,7 @@ async def create_meeting(
     body: CreateMeetingBody,
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> dict:
-    m = Meeting(id=meeting_id(), project_id=body.project_id, title=body.title or None, type=body.type)
+    m = Meeting(_id=meeting_id(), project_id=body.project_id, title=body.title or None, type=body.type)
     await db.meetings.insert_one(m.model_dump(by_alias=True))
     return {"id": m.id}
 

@@ -1,8 +1,9 @@
-import { Bell, Search, Sun, Moon, SummitMark } from "./Icons";
+import { Bell, Search, Sun, Moon, SummitMark, ChevSlash, ArrowBack } from "./Icons";
 import type { Theme } from "@/hooks/use-theme";
 
 interface TopbarProps {
   left: React.ReactNode;
+  center?: React.ReactNode;
   right?: React.ReactNode;
   theme: Theme;
   onToggleTheme: () => void;
@@ -12,6 +13,7 @@ interface TopbarProps {
 
 export function Topbar({
   left,
+  center,
   right,
   theme,
   onToggleTheme,
@@ -20,8 +22,9 @@ export function Topbar({
 }: TopbarProps) {
   return (
     <header className="topbar">
-      <div className="topbar-left">{left}</div>
-      <div className="topbar-right">
+      <div className="left">{left}</div>
+      {center ? <div className="center">{center}</div> : null}
+      <div className="right">
         {right}
         <button className="btn-icon" onClick={onSearch} aria-label="Search">
           <Search size={14} />
@@ -61,10 +64,20 @@ export function Brand({ onClick }: { onClick?: () => void }) {
 export function Crumb({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) {
   return (
     <>
-      <span className="crumb-sep">/</span>
+      <span className="crumb-sep">
+        <ChevSlash size={12} />
+      </span>
       <button className="crumb" onClick={onClick}>
         {children}
       </button>
     </>
+  );
+}
+
+export function BackButton({ onClick }: { onClick?: () => void }) {
+  return (
+    <button className="btn-icon" onClick={onClick} aria-label="Back">
+      <ArrowBack size={15} />
+    </button>
   );
 }

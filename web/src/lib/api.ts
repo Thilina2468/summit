@@ -1,7 +1,15 @@
 /**
  * API client — all calls go through Vite proxy → FastAPI at :8000.
  */
-import type { Project, Meeting, MeetingDetail, SearchResult, ProjectStats } from "@/types";
+import type {
+  Project,
+  Meeting,
+  MeetingDetail,
+  SearchResult,
+  ProjectStats,
+  Folder,
+  Segment,
+} from "@/types";
 
 // eslint-disable-next-line @typescript-eslint/dot-notation
 const RAW = (import.meta.env["VITE_API_URL"] ?? "/api") as string;
@@ -33,6 +41,17 @@ async function del<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+async function patch<T>(path: string, body?: unknown): Promise<T> {
+  const init: RequestInit = {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+  };
+  if (body !== undefined) init.body = JSON.stringify(body);
+  const res = await fetch(url(path), init);
+  if (!res.ok) throw new Error(`PATCH ${path} → ${res.status}`);
+  return res.json() as Promise<T>;
+}
+
 // ── Projects ──
 export const listProjects = (category?: string) =>
   get<Project[]>(`/projects${category && category !== "all" ? `?category=${category}` : ""}`);
@@ -43,6 +62,24 @@ export const createProject = (data: { name: string; category?: string; descripti
   post<{ id: string }>("/projects", data);
 
 export const deleteProject = (id: string) => del(`/projects/${id}`);
+
+export const moveProjectToFolder = (projectId: string, folder_id: string | null) =>
+  patch<unknown>(`/projects/${projectId}`, { folder_id });
+
+// ── Folders ──
+export const listFolders = () => get<Folder[]>("/folders");
+
+export const createFolder = (body: { name: string; parent_id?: string | null }) =>
+  post<{ id: string }>("/folders", body);
+
+export const renameFolder = (id: string, name: string) =>
+  patch<Folder>(`/folders/${id}`, { name });
+
+export const moveFolder = (id: string, parent_id: string | null) =>
+  patch<Folder>(`/folders/${id}`, { parent_id });
+
+export const deleteFolder = (id: string) =>
+  del<{ deleted: boolean }>(`/folders/${id}`);
 
 // ── Meetings ──
 export const listMeetings = (projectId?: string) =>
@@ -97,11 +134,139 @@ export async function* chatStream(projectId: string, message: string): AsyncGene
   }
 }
 
+// ── Voice (SSE stream from multipart audio) ──
+export interface VoiceEvent {
+  type: string;
+  text: string;
+}
+
+export async function* voiceStream(
+  projectId: string,
+  blob: Blob,
+): AsyncGenerator<VoiceEvent> {
+  const form = new FormData();
+  form.append("project_id", projectId);
+  const ext = blob.type.includes("mp4") ? "m4a" : "webm";
+  form.append("audio", blob, `recording.${ext}`);
+
+  const res = await fetch(url("/voice"), { method: "POST", body: form });
+  if (!res.ok || !res.body) throw new Error(`Voice failed: ${res.status}`);
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line.startsWith("data: ")) continue;
+      const data = line.slice(6).trim();
+      if (!data || data === "[DONE]") continue;
+      try {
+        const parsed = JSON.parse(data) as { type?: string; text?: string };
+        if (parsed.type) {
+          yield { type: parsed.type, text: parsed.text ?? "" };
+          if (parsed.type === "done") return;
+        }
+      } catch {
+        // skip malformed payloads
+      }
+    }
+  }
+}
+
+// ── Live transcription ──
+function pickAudioExt(blob: Blob): string {
+  const t = blob.type;
+  if (t.includes("mp4") || t.includes("m4a")) return "m4a";
+  if (t.includes("ogg")) return "ogg";
+  if (t.includes("mpeg") || t.includes("mp3")) return "mp3";
+  if (t.includes("wav")) return "wav";
+  return "webm";
+}
+
+export async function transcribeChunk(
+  meetingId: string,
+  blob: Blob,
+  startMs: number,
+  durationMs: number,
+): Promise<{ segments: Segment[] }> {
+  const form = new FormData();
+  form.append("audio", blob, `chunk.${pickAudioExt(blob)}`);
+  form.append("start_ms", String(startMs));
+  form.append("duration_ms", String(durationMs));
+  const res = await fetch(url(`/meetings/${meetingId}/transcribe-chunk`), {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) throw new Error(`transcribe-chunk → ${res.status}`);
+  return res.json() as Promise<{ segments: Segment[] }>;
+}
+
+export async function uploadMeetingAudio(
+  meetingId: string,
+  blob: Blob,
+): Promise<{ audio_key: string }> {
+  const form = new FormData();
+  form.append("audio", blob, `meeting.${pickAudioExt(blob)}`);
+  const res = await fetch(url(`/meetings/${meetingId}/audio`), {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) throw new Error(`upload audio → ${res.status}`);
+  return res.json() as Promise<{ audio_key: string }>;
+}
+
 // ── Finalize (run pipeline) ──
 export const finalizeMeeting = (meetingId: string) =>
   post<{ success: boolean; meeting_id: string; duration_ms?: number }>("/finalize", {
     meeting_id: meetingId,
   });
+
+// ── Studio generators ──
+export type GenerateKind =
+  | "summary"
+  | "action_items"
+  | "decision_log"
+  | "follow_up_email"
+  | "requirements_doc"
+  | "briefing_doc";
+
+export interface GeneratedDoc {
+  id: string;
+  kind: string;
+  version: number;
+  content: string;
+}
+
+export async function generateDoc(
+  meetingId: string,
+  kind: GenerateKind,
+): Promise<GeneratedDoc> {
+  const res = await fetch(url(`/meetings/${meetingId}/generate/${kind}`), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+  if (!res.ok) {
+    let detail = "";
+    try {
+      const body = (await res.json()) as { detail?: unknown };
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      // body wasn't JSON
+    }
+    throw new Error(
+      detail
+        ? `${detail} (${res.status})`
+        : `Generate ${kind} failed: ${res.status}`,
+    );
+  }
+  return (await res.json()) as GeneratedDoc;
+}
 
 // ── Stats ──
 export const getProjectStats = (id: string) => get<ProjectStats>(`/projects/${id}/stats`);

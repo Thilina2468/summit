@@ -1,10 +1,33 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApi } from "@/hooks/use-api";
-import { getMeetingDetail, chatStream } from "@/lib/api";
-import { Topbar, Brand, Crumb } from "@/components/chrome/Topbar";
-import { ChatBar } from "@/components/chrome/ChatBar";
-import { ArrowBack, Chevron, Send } from "@/components/chrome/Icons";
+import {
+  getMeetingDetail,
+  chatStream,
+  generateDoc,
+  type GenerateKind,
+  type GeneratedDoc,
+} from "@/lib/api";
+import { Topbar, Brand, Crumb, BackButton } from "@/components/chrome/Topbar";
+import {
+  Cards,
+  Check,
+  Chevron,
+  Doc,
+  Filter,
+  Grid,
+  More,
+  Pdf,
+  Plus,
+  Search,
+  Send,
+  Sort,
+  Sparkle,
+  Star,
+  Table,
+} from "@/components/chrome/Icons";
 import type { Theme } from "@/hooks/use-theme";
+import type { Segment, Decision, ActionItem, Highlight } from "@/types";
+import { AddSourceModal } from "./AddSourceModal";
 
 interface Props {
   meetingId: string;
@@ -12,27 +35,271 @@ interface Props {
   onToggleTheme: () => void;
   onSearch: () => void;
   onNavigate: (route: string) => void;
+  toast?: (message: string) => void;
 }
 
-export function MeetingDetail({ meetingId, theme, onToggleTheme, onSearch, onNavigate }: Props) {
-  const { data, status } = useApi(() => getMeetingDetail(meetingId));
-  const [chatOpen, setChatOpen] = useState(false);
-  const [chatInput, setChatInput] = useState("");
-  const [chatMessages, setChatMessages] = useState<{ role: string; content: string }[]>([]);
-  const [streaming, setStreaming] = useState(false);
+interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
 
-  const handleChat = async () => {
-    if (!chatInput.trim() || streaming || !data) return;
-    const msg = chatInput.trim();
+interface StudioTile {
+  ico: ReactNode;
+  label: string;
+  sub: string;
+  kind: GenerateKind;
+}
+
+interface StudioItem {
+  id: string;
+  ico: ReactNode;
+  name: string;
+  sub: string;
+}
+
+interface GeneratedEntry {
+  id: string;
+  kind: string;
+  name: string;
+  sub: string;
+  content: string;
+}
+
+const KIND_ICON: Record<GenerateKind, "doc" | "table" | "check" | "send" | "cards" | "star"> = {
+  summary: "doc",
+  action_items: "table",
+  decision_log: "check",
+  follow_up_email: "send",
+  requirements_doc: "cards",
+  briefing_doc: "star",
+};
+
+/* ─────────── helpers ─────────── */
+
+const SOURCE_PALETTE = ["priya", "dex", "sara", "adel"] as const;
+
+function sourceColor(index: number): string {
+  return SOURCE_PALETTE[index % SOURCE_PALETTE.length] ?? "priya";
+}
+
+function fmtMs(ms: number): string {
+  const totalSec = Math.floor(ms / 1000);
+  const m = String(Math.floor(totalSec / 60)).padStart(2, "0");
+  const s = String(totalSec % 60).padStart(2, "0");
+  return `${m}:${s}`;
+}
+
+function segmentPreview(segment: Segment): string {
+  const trimmed = segment.text.trim();
+  return trimmed.length > 80 ? `${trimmed.slice(0, 80)}…` : trimmed;
+}
+
+function buildStudioItems(
+  decisions: Decision[],
+  actionItems: ActionItem[],
+  highlights: Highlight[],
+): StudioItem[] {
+  const items: StudioItem[] = [];
+
+  if (decisions.length > 0) {
+    items.push({
+      id: "decision-log",
+      ico: <Check size={14} />,
+      name: "Decision Log",
+      sub: `${decisions.length} decision${decisions.length === 1 ? "" : "s"}`,
+    });
+  }
+  if (actionItems.length > 0) {
+    items.push({
+      id: "action-items",
+      ico: <Table size={14} />,
+      name: "Action Items",
+      sub: `${actionItems.length} task${actionItems.length === 1 ? "" : "s"}`,
+    });
+  }
+  if (highlights.length > 0) {
+    items.push({
+      id: "highlights",
+      ico: <Star size={14} />,
+      name: "Highlights",
+      sub: `${highlights.length} moment${highlights.length === 1 ? "" : "s"}`,
+    });
+  }
+  return items;
+}
+
+/* ─────────── generated doc viewer ─────────── */
+
+interface GeneratedDocViewerProps {
+  doc: GeneratedEntry;
+  onClose: () => void;
+}
+
+function GeneratedDocViewer({ doc, onClose }: GeneratedDocViewerProps) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={doc.name}
+      onClick={onClose}
+      style={{
+        position: "fixed",
+        inset: 0,
+        background: "hsl(var(--background) / 0.6)",
+        backdropFilter: "blur(4px)",
+        zIndex: 60,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 24,
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: "min(820px, 100%)",
+          maxHeight: "85vh",
+          background: "hsl(var(--card))",
+          color: "hsl(var(--foreground))",
+          border: "1px solid hsl(var(--border))",
+          borderRadius: 14,
+          boxShadow: "0 20px 60px rgba(0,0,0,0.35)",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "14px 18px",
+            borderBottom: "1px solid hsl(var(--border))",
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 600 }}>{doc.name}</div>
+            <div
+              style={{ fontSize: 11, color: "hsl(var(--muted-foreground))" }}
+            >
+              {doc.sub}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            style={{
+              border: "1px solid hsl(var(--border))",
+              background: "transparent",
+              color: "hsl(var(--foreground))",
+              borderRadius: 8,
+              padding: "4px 10px",
+              fontSize: 12,
+              cursor: "pointer",
+            }}
+          >
+            Close
+          </button>
+        </div>
+        <div
+          style={{
+            padding: "16px 18px",
+            overflowY: "auto",
+            fontSize: 13,
+            lineHeight: 1.55,
+            whiteSpace: "pre-wrap",
+            fontFamily:
+              "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+          }}
+        >
+          {doc.content}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────── component ─────────── */
+
+export function MeetingDetail({
+  meetingId,
+  theme,
+  onToggleTheme,
+  onSearch,
+  onNavigate,
+  toast,
+}: Props) {
+  const { data, status } = useApi(() => getMeetingDetail(meetingId));
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [chatInput, setChatInput] = useState("");
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [streaming, setStreaming] = useState(false);
+  const [sourceSearch, setSourceSearch] = useState("");
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const [generating, setGenerating] = useState<Partial<Record<GenerateKind, boolean>>>({});
+  const [generated, setGenerated] = useState<GeneratedEntry[]>([]);
+  const [viewerDoc, setViewerDoc] = useState<GeneratedEntry | null>(null);
+
+  const meeting = data?.meeting ?? null;
+  const segments: Segment[] = useMemo(() => data?.segments ?? [], [data]);
+  const decisions = data?.decisions ?? [];
+  const actionItems = data?.action_items ?? [];
+  const highlights = data?.highlights ?? [];
+
+  // Initialize selection map once segments arrive.
+  useEffect(() => {
+    if (segments.length === 0) return;
+    setSelected((prev) => {
+      if (Object.keys(prev).length === segments.length) return prev;
+      const next: Record<string, boolean> = {};
+      for (const s of segments) next[s.id] = prev[s.id] ?? true;
+      return next;
+    });
+  }, [segments]);
+
+  const filteredSegments = useMemo(() => {
+    const q = sourceSearch.trim().toLowerCase();
+    if (!q) return segments;
+    return segments.filter(
+      (s) => s.text.toLowerCase().includes(q) || s.speaker.toLowerCase().includes(q),
+    );
+  }, [segments, sourceSearch]);
+
+  const selCount = Object.values(selected).filter(Boolean).length;
+  const totalSources = segments.length;
+  const allOn = totalSources > 0 && selCount === totalSources;
+
+  const setAll = (value: boolean) => {
+    const next: Record<string, boolean> = {};
+    for (const s of segments) next[s.id] = value;
+    setSelected(next);
+  };
+
+  const toggleSel = (id: string) => {
+    setSelected((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const notify = (message: string) => {
+    if (toast) toast(message);
+  };
+
+  const sendChat = async (raw: string) => {
+    const msg = raw.trim();
+    if (!msg || streaming || !meeting) return;
     setChatInput("");
-    setChatMessages((prev) => [...prev, { role: "user", content: msg }]);
+    setChatMessages((prev) => [
+      ...prev,
+      { role: "user", content: msg },
+      { role: "assistant", content: "" },
+    ]);
     setStreaming(true);
 
     let response = "";
-    setChatMessages((prev) => [...prev, { role: "assistant", content: "" }]);
-
     try {
-      for await (const chunk of chatStream(data.meeting.project_id, msg)) {
+      for await (const chunk of chatStream(meeting.project_id, msg)) {
         response += chunk;
         setChatMessages((prev) => {
           const copy = [...prev];
@@ -40,31 +307,105 @@ export function MeetingDetail({ meetingId, theme, onToggleTheme, onSearch, onNav
           return copy;
         });
       }
-    } catch {
-      // error
+    } catch (error: unknown) {
+      const messageText = error instanceof Error ? error.message : "Chat failed";
+      setChatMessages((prev) => {
+        const copy = [...prev];
+        copy[copy.length - 1] = { role: "assistant", content: messageText };
+        return copy;
+      });
+    } finally {
+      setStreaming(false);
     }
-    setStreaming(false);
   };
 
-  const meeting = data?.meeting;
-  const segments = data?.segments ?? [];
-  const decisions = data?.decisions ?? [];
-  const actionItems = data?.action_items ?? [];
-  const highlights = data?.highlights ?? [];
-
-  const fmtMs = (ms: number) => {
-    const s = Math.floor(ms / 1000);
-    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  const runGenerate = async (kind: GenerateKind, label: string) => {
+    if (generating[kind]) return;
+    setGenerating((prev) => ({ ...prev, [kind]: true }));
+    notify(`Generating ${label}…`);
+    try {
+      const doc: GeneratedDoc = await generateDoc(meetingId, kind);
+      const entry: GeneratedEntry = {
+        id: doc.id,
+        kind: doc.kind,
+        name: label,
+        sub: `v${doc.version} · just now`,
+        content: doc.content,
+      };
+      setGenerated((prev) => [entry, ...prev]);
+      notify(`${label} ready`);
+    } catch (error: unknown) {
+      const messageText = error instanceof Error ? error.message : String(error);
+      notify(`${label} failed: ${messageText}`);
+    } finally {
+      setGenerating((prev) => ({ ...prev, [kind]: false }));
+    }
   };
+
+  const studioTiles: StudioTile[] = [
+    { ico: <Doc size={18} />, label: "Meeting Summary", sub: "Recap & outcomes", kind: "summary" },
+    { ico: <Table size={18} />, label: "Action Items", sub: "Tasks · owners · due", kind: "action_items" },
+    { ico: <Check size={18} />, label: "Decision Log", sub: "Decisions & reasons", kind: "decision_log" },
+    { ico: <Send size={18} />, label: "Follow-up Email", sub: "Ready-to-send recap", kind: "follow_up_email" },
+    { ico: <Cards size={18} />, label: "Requirements Doc", sub: "Functional · non-functional", kind: "requirements_doc" },
+    { ico: <Star size={18} />, label: "Briefing Doc", sub: "One-pager for missed", kind: "briefing_doc" },
+  ];
+
+  const iconForKind = (kind: string): ReactNode => {
+    const key = KIND_ICON[kind as GenerateKind];
+    switch (key) {
+      case "doc":
+        return <Doc size={14} />;
+      case "table":
+        return <Table size={14} />;
+      case "check":
+        return <Check size={14} />;
+      case "send":
+        return <Send size={14} />;
+      case "cards":
+        return <Cards size={14} />;
+      case "star":
+        return <Star size={14} />;
+      default:
+        return <Doc size={14} />;
+    }
+  };
+
+  const studioItems = buildStudioItems(decisions, actionItems, highlights);
+
+  const suggestions = [
+    "What was decided in this meeting?",
+    "Who owns the open action items?",
+    "Summarize the timeline changes.",
+    "Draft a follow-up email.",
+  ];
+
+  const speakerCount = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of segments) set.add(s.speaker);
+    return set.size;
+  }, [segments]);
+
+  const recordedAt = meeting?.recorded_at
+    ? new Date(meeting.recorded_at).toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : null;
+
+  const overview =
+    highlights[0]?.rationale ??
+    highlights[0]?.label ??
+    decisions[0]?.statement ??
+    "AI-generated overview will appear here once the meeting has been processed.";
 
   return (
     <div className="screen">
       <Topbar
         left={
           <>
-            <button className="btn-icon" onClick={() => onNavigate("meetings")}>
-              <ArrowBack size={15} />
-            </button>
+            <BackButton onClick={() => onNavigate("meetings")} />
             <Brand onClick={() => onNavigate("home")} />
             <Crumb onClick={() => onNavigate("meetings")}>Meetings</Crumb>
             <Crumb>{meeting?.title ?? "Meeting"}</Crumb>
@@ -74,150 +415,294 @@ export function MeetingDetail({ meetingId, theme, onToggleTheme, onSearch, onNav
         onToggleTheme={onToggleTheme}
         onSearch={onSearch}
       />
-      <div className="page">
-        <div className="page-inner" style={{ padding: "12px 16px", height: "100%" }}>
-          {status === "loading" ? (
-            <div className="loading">Loading meeting…</div>
-          ) : (
-            <div className="md-page">
-              {/* Sources panel */}
-              <div className="md-panel">
-                <div className="md-panel-hd">
-                  <h3>SOURCES</h3>
-                  <span className="md-panel-meta">{segments.length} segments</span>
-                </div>
-                <div className="md-panel-scroll">
-                  {segments.map((s) => (
-                    <div key={s.id} className="seg-card">
-                      <div className="seg-hdr">
-                        <span
-                          className={`spk-dot spk-${s.speaker.toLowerCase().replace(/\s+/g, "")}`}
-                        />
-                        <span className="seg-spk">{s.speaker}</span>
-                        <span className="seg-ts">{fmtMs(s.start_ms)}</span>
-                      </div>
-                      <div className="seg-text">{s.text}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
 
-              {/* Summary panel */}
-              <div className="md-panel">
-                <div className="md-panel-hd">
-                  <h3>SUMMARY</h3>
-                </div>
-                <div className="md-panel-scroll">
-                  {highlights.length > 0 && (
-                    <>
-                      <div className="section-label">HIGHLIGHTS</div>
-                      {highlights.map((h) => (
-                        <div key={h.id} className="hl-card">
-                          <span className="hl-dot" />
-                          <div>
-                            <div className="hl-title">{h.label}</div>
-                            {h.rationale && <div className="hl-desc">{h.rationale}</div>}
-                            <div className="hl-ts">
-                              {fmtMs(h.start_ms)}–{fmtMs(h.end_ms)}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </>
-                  )}
-                  {decisions.length > 0 && (
-                    <>
-                      <div className="section-label">DECISIONS</div>
-                      {decisions.map((d) => (
-                        <div key={d.id} className="dec-card">
-                          <div className="dec-title">{d.statement}</div>
-                          {d.rationale && <div className="dec-desc">{d.rationale}</div>}
-                        </div>
-                      ))}
-                    </>
-                  )}
-                  {actionItems.length > 0 && (
-                    <>
-                      <div className="section-label">ACTION ITEMS</div>
-                      {actionItems.map((a) => (
-                        <div key={a.id} className="act-card">
-                          <div className={`act-check ${a.status === "done" ? "checked" : ""}`} />
-                          <div>
-                            <div className="act-title">{a.title}</div>
-                            <div className="act-meta">
-                              {a.owner_speaker && <span>{a.owner_speaker}</span>}
-                              {a.due_date && <span>Due: {a.due_date}</span>}
-                              <span className={`prio ${a.priority}`}>{a.priority}</span>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </>
-                  )}
-                </div>
-              </div>
+      <div className="nb-page">
+        {/* ============ Sources panel ============ */}
+        <div className="nb-panel">
+          <div className="nb-hd">
+            <h3>Sources</h3>
+            <button className="btn-icon" aria-label="Sort sources">
+              <Sort size={14} />
+            </button>
+          </div>
 
-              {/* Documents panel */}
-              <div className="md-panel">
-                <div className="md-panel-hd">
-                  <h3>DOCUMENTS</h3>
+          <div style={{ padding: "0 12px 12px" }}>
+            <button className="nb-add" onClick={() => setAddOpen(true)}>
+              <Plus size={13} /> Add source
+            </button>
+          </div>
+
+          <div style={{ padding: "0 12px 8px" }}>
+            <div className="nb-search">
+              <div className="nb-search-input">
+                <Search size={13} />
+                <input
+                  placeholder="Search sources…"
+                  value={sourceSearch}
+                  onChange={(e) => setSourceSearch(e.target.value)}
+                />
+                <Sparkle size={13} />
+              </div>
+              <div className="nb-search-row">
+                <button className="nb-mode" type="button">
+                  <Doc size={11} /> All files
+                  <Chevron size={11} />
+                </button>
+                <button className="nb-mode" type="button">
+                  <Filter size={11} /> Type
+                  <Chevron size={11} />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="nb-body" style={{ paddingTop: 0 }}>
+            <div className="nb-select-all">
+              <span>Select all</span>
+              <span
+                className={`checkbox ${allOn ? "checked" : ""}`}
+                onClick={() => setAll(!allOn)}
+              />
+            </div>
+
+            {status === "loading" && (
+              <div className="loading" style={{ padding: "20px 12px" }}>
+                Loading sources…
+              </div>
+            )}
+
+            {status === "success" && filteredSegments.length === 0 && (
+              <div
+                style={{
+                  padding: "20px 12px",
+                  fontSize: 12,
+                  color: "hsl(var(--muted-foreground))",
+                }}
+              >
+                {sourceSearch ? "No matching segments." : "No sources yet."}
+              </div>
+            )}
+
+            {filteredSegments.map((segment, idx) => (
+              <div
+                key={segment.id}
+                className="nb-source"
+                onClick={() => toggleSel(segment.id)}
+              >
+                <span className={`src-ico ${sourceColor(idx)}`}>
+                  <Pdf size={14} />
+                </span>
+                <div className="src-meta">
+                  <div className="src-name">
+                    {segment.speaker} · {fmtMs(segment.start_ms)}
+                  </div>
+                  <div className="src-sub">{segmentPreview(segment)}</div>
                 </div>
-                <div className="md-panel-scroll">
-                  <div className="doc-placeholder">
-                    Documents generated by AI will appear here after processing.
+                <span
+                  className={`checkbox ${selected[segment.id] ? "checked" : ""}`}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* ============ Chat (center) panel ============ */}
+        <div className="nb-panel nb-chat">
+          <div className="nb-hd">
+            <h3>Chat</h3>
+          </div>
+
+          <div className="nb-chat-scroll">
+            <h1 className="nb-doc-title">{meeting?.title ?? "Meeting"}</h1>
+            <div className="nb-doc-meta">
+              {selCount} source{selCount === 1 ? "" : "s"}
+              {recordedAt ? ` · ${recordedAt}` : ""}
+              {speakerCount > 0
+                ? ` · ${speakerCount} speaker${speakerCount === 1 ? "" : "s"}`
+                : ""}
+            </div>
+
+            <div className="nb-overview">{overview}</div>
+
+            {chatMessages.length === 0 ? (
+              <div className="nb-suggestions">
+                {suggestions.map((q) => (
+                  <button
+                    key={q}
+                    className="nb-suggest"
+                    onClick={() => void sendChat(q)}
+                  >
+                    <span className="qico">
+                      <Sparkle size={11} />
+                    </span>
+                    {q}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {chatMessages.map((m, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      alignSelf: m.role === "user" ? "flex-end" : "flex-start",
+                      maxWidth: "85%",
+                      padding: "8px 12px",
+                      borderRadius: 10,
+                      fontSize: 13,
+                      lineHeight: 1.5,
+                      whiteSpace: "pre-wrap",
+                      background:
+                        m.role === "user"
+                          ? "hsl(var(--accent))"
+                          : "hsl(var(--muted) / 0.5)",
+                      color: "hsl(var(--foreground))",
+                    }}
+                  >
+                    {m.content || (streaming && i === chatMessages.length - 1 ? "…" : "")}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="nb-chat-foot">
+            <div className="md-chat-bar">
+              <div className="md-input-wrap">
+                <input
+                  className="md-input-bare"
+                  placeholder="Ask anything"
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && chatInput.trim()) {
+                      void sendChat(chatInput);
+                    }
+                  }}
+                  style={{ paddingLeft: 12 }}
+                />
+                <div className="md-input-actions">
+                  <div className="md-rec-pill" aria-label="Send">
+                    <button
+                      className="toggle send-toggle"
+                      onClick={() => void sendChat(chatInput)}
+                      disabled={streaming || !chatInput.trim()}
+                      aria-label="Send"
+                    >
+                      <Send size={13} />
+                    </button>
                   </div>
                 </div>
               </div>
             </div>
-          )}
-        </div>
-      </div>
-
-      {/* Chat overlay */}
-      {chatOpen && (
-        <div className="chat-overlay">
-          <button className="chat-overlay-close" onClick={() => setChatOpen(false)}>
-            <Chevron size={14} dir="down" />
-          </button>
-          <div className="chat-messages">
-            {chatMessages.length === 0 && (
-              <div className="chat-empty">Ask anything about this meeting…</div>
-            )}
-            {chatMessages.map((m, i) => (
-              <div key={i} className={`chat-bubble ${m.role}`}>
-                {m.content || (streaming && i === chatMessages.length - 1 ? "●" : "")}
-              </div>
-            ))}
           </div>
-          <div className="chat-overlay-input">
-            <input
-              placeholder="Ask about this meeting…"
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void handleChat();
-              }}
-            />
-            <button onClick={() => void handleChat()} disabled={streaming}>
-              <Send size={13} />
+        </div>
+
+        {/* ============ Studio panel ============ */}
+        <div className="nb-panel">
+          <div className="nb-hd">
+            <h3>Studio</h3>
+            <button className="btn-icon" aria-label="Studio view">
+              <Grid size={14} />
+            </button>
+          </div>
+
+          <div className="nb-body">
+            <div className="nb-studio-grid">
+              {studioTiles.map((t) => {
+                const isBusy = generating[t.kind] === true;
+                return (
+                  <button
+                    key={t.kind}
+                    className="studio-tile"
+                    disabled={isBusy}
+                    aria-busy={isBusy}
+                    style={isBusy ? { opacity: 0.6, cursor: "wait" } : undefined}
+                    onClick={() => void runGenerate(t.kind, t.label)}
+                  >
+                    <div className="row">
+                      {t.ico}
+                      <Chevron size={12} dir="right" />
+                    </div>
+                    <div>
+                      <div className="label">{t.label}</div>
+                      <div className="tile-sub">
+                        {isBusy ? "Generating…" : t.sub}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="nb-section-h">Generated</div>
+
+            {generated.length === 0 && studioItems.length === 0 ? (
+              <div
+                style={{
+                  padding: "12px 4px",
+                  fontSize: 12,
+                  color: "hsl(var(--muted-foreground))",
+                }}
+              >
+                Nothing generated yet. Run a tile above to create artifacts.
+              </div>
+            ) : (
+              <>
+                {generated.map((it) => (
+                  <button
+                    key={it.id}
+                    className="studio-item"
+                    onClick={() => setViewerDoc(it)}
+                  >
+                    <span className="ico">{iconForKind(it.kind)}</span>
+                    <div className="body">
+                      <div className="name">{it.name}</div>
+                      <div className="sub">{it.sub}</div>
+                    </div>
+                    <span className="more">
+                      <More size={14} />
+                    </span>
+                  </button>
+                ))}
+                {studioItems.map((it) => (
+                  <button
+                    key={it.id}
+                    className="studio-item"
+                    onClick={() => notify(`Opening ${it.name}…`)}
+                  >
+                    <span className="ico">{it.ico}</span>
+                    <div className="body">
+                      <div className="name">{it.name}</div>
+                      <div className="sub">{it.sub}</div>
+                    </div>
+                    <span className="more">
+                      <More size={14} />
+                    </span>
+                  </button>
+                ))}
+              </>
+            )}
+
+            <button
+              className="nb-add"
+              style={{ marginTop: 12 }}
+              onClick={() => notify("Notes coming soon")}
+            >
+              <Plus size={13} /> Add note
             </button>
           </div>
         </div>
-      )}
+      </div>
 
-      {!chatOpen && (
-        <button className="float-chat" onClick={() => setChatOpen(true)}>
-          Chat <Chevron size={12} dir="up" />
-        </button>
-      )}
+      <AddSourceModal open={addOpen} onClose={() => setAddOpen(false)} />
 
-      <ChatBar
-        placeholder={`Ask about ${meeting?.title ?? "this meeting"}…`}
-        onSend={(msg) => {
-          setChatOpen(true);
-          setChatInput(msg);
-        }}
-      />
+      {viewerDoc ? (
+        <GeneratedDocViewer
+          doc={viewerDoc}
+          onClose={() => setViewerDoc(null)}
+        />
+      ) : null}
     </div>
   );
 }

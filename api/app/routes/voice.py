@@ -3,16 +3,14 @@
 import json
 import math
 import time
-import tempfile
-import os
 
-from fastapi import APIRouter, Depends, UploadFile, File, Form
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from sse_starlette.sse import EventSourceResponse
 
 from app.ai import get_ai_provider
-from app.db.mongo import get_db
 from app.db.models import Conversation, Message
+from app.db.mongo import get_db
 from app.ids import conversation_id, message_id
 
 router = APIRouter(tags=["voice"])
@@ -48,32 +46,11 @@ async def voice_chat(
     mime = audio.content_type or "audio/webm"
     print(f"\n[VOICE] Received {len(audio_bytes)} bytes ({mime}) for project {project_id[:16]}...")
 
-    # ── Step 2: Transcribe with Whisper ──
+    # ── Step 2: Transcribe with provider (Whisper or fallback) ──
     print("   [STEP] Transcribing with Whisper...")
     t1 = time.time()
-
-    from groq import Groq
-    from app.config import get_settings
-
-    settings = get_settings()
-    groq_client = Groq(api_key=settings.groq_api_key)
-
-    # Save to temp file for Groq SDK
-    ext = "webm" if "webm" in mime else "wav" if "wav" in mime else "mp3"
-    with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as f:
-        f.write(audio_bytes)
-        tmp_path = f.name
-
-    try:
-        with open(tmp_path, "rb") as audio_file:
-            transcription = groq_client.audio.transcriptions.create(
-                file=(f"audio.{ext}", audio_file),
-                model="whisper-large-v3-turbo",
-                response_format="text",
-            )
-        user_question = str(transcription).strip()
-    finally:
-        os.unlink(tmp_path)
+    transcribed = await provider.transcribe(audio_bytes, mime)
+    user_question = " ".join(s.text for s in transcribed.segments[:2]).strip()
 
     t_transcribe = int((time.time() - t1) * 1000)
     print(f"   [OK] Transcribed in {t_transcribe}ms: \"{user_question}\"")
@@ -149,13 +126,13 @@ async def voice_chat(
     conv_id = existing_conv["_id"] if existing_conv else conversation_id()
     if not existing_conv:
         await db.conversations.insert_one(
-            Conversation(id=conv_id, project_id=project_id).model_dump(by_alias=True)
+            Conversation(_id=conv_id, project_id=project_id).model_dump(by_alias=True)
         )
 
     # Save user message
     await db.messages.insert_one(
         Message(
-            id=message_id(),
+            _id=message_id(),
             conversation_id=conv_id,
             role="user",
             content=f"[voice] {user_question}",
@@ -183,7 +160,7 @@ async def voice_chat(
         # Save assistant response
         await db.messages.insert_one(
             Message(
-                id=message_id(),
+                _id=message_id(),
                 conversation_id=conv_id,
                 role="assistant",
                 content=full,

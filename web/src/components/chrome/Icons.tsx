@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 /**
  * Lucide-style thin stroke icons — matches Claude Design prototype.
  */
@@ -13,7 +15,7 @@ const S = ({
   fill = "none",
   className,
 }: {
-  d: React.ReactNode;
+  d: ReactNode;
   size?: number;
   sw?: number;
   fill?: string;
@@ -133,4 +135,96 @@ export const Doc = ({ size = 14 }: P) => (
 export const Check = ({ size = 10 }: P) => <S size={size} sw={2.5} d="M20 6 9 17l-5-5" />;
 export const TrendUp = ({ size = 12 }: P) => (
   <S size={size} sw={2} d="M3 17l6-6 4 4 8-8M14 7h7v7" />
+);
+export const ChevSlash = ({ size = 12 }: P) => <S size={size} sw={1.4} d="M9 18 15 6" />;
+export const More = ({ size = 14 }: P) => (
+  <S
+    size={size}
+    fill="currentColor"
+    d={
+      <>
+        <circle cx="12" cy="5" r="1" />
+        <circle cx="12" cy="12" r="1" />
+        <circle cx="12" cy="19" r="1" />
+      </>
+    }
+  />
+);
+export const Pdf = ({ size = 14 }: P) => (
+  <S
+    size={size}
+    d={
+      <>
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <path d="M14 2v6h6" />
+        <path d="M8 14h2a1 1 0 0 1 0 2H8v2M13 14h1a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-1v-4z" />
+      </>
+    }
+  />
+);
+export const Star = ({ size = 14 }: P) => (
+  <S size={size} d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.27 5.82 22 7 14.14l-5-4.87 6.91-1.01L12 2z" />
+);
+export const Clock = ({ size = 12 }: P) => (
+  <S
+    size={size}
+    d={
+      <>
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 6v6l4 2" />
+      </>
+    }
+  />
+);
+export const Sparkle = ({ size = 14 }: P) => (
+  <S size={size} d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
+);
+export const Share = ({ size = 14 }: P) => (
+  <S
+    size={size}
+    d={
+      <>
+        <circle cx="18" cy="5" r="3" />
+        <circle cx="6" cy="12" r="3" />
+        <circle cx="18" cy="19" r="3" />
+        <path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98" />
+      </>
+    }
+  />
+);
+export const Grid = ({ size = 14 }: P) => (
+  <S
+    size={size}
+    d={
+      <>
+        <rect x="3" y="3" width="7" height="7" rx="1" />
+        <rect x="14" y="3" width="7" height="7" rx="1" />
+        <rect x="3" y="14" width="7" height="7" rx="1" />
+        <rect x="14" y="14" width="7" height="7" rx="1" />
+      </>
+    }
+  />
+);
+export const Cards = ({ size = 18 }: P) => (
+  <S
+    size={size}
+    d={
+      <>
+        <rect x="3" y="5" width="14" height="14" rx="2" />
+        <path d="M7 9h6M7 13h4" />
+        <path d="M9 3h10a2 2 0 0 1 2 2v12" />
+      </>
+    }
+  />
+);
+export const Table = ({ size = 18 }: P) => (
+  <S
+    size={size}
+    d={
+      <>
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M3 10h18M9 4v16" />
+      </>
+    }
+  />
 );

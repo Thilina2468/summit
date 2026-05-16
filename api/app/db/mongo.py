@@ -32,6 +32,8 @@ async def connect() -> None:
     await db.changes.create_index("project_id")
     await db.conversations.create_index("project_id")
     await db.messages.create_index([("conversation_id", 1), ("created_at", 1)])
+    await db.folders.create_index("parent_id")
+    await db.projects.create_index("folder_id")
 
     _db = db
 

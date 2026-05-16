@@ -5,13 +5,13 @@
 to rename `_id` back to `id`.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
+    return datetime.now(UTC).replace(tzinfo=None).isoformat()
 
 
 class _Doc(BaseModel):
@@ -24,6 +24,13 @@ class Project(_Doc):
     name: str
     category: str = "other"  # saas | media | web-service | other
     description: str | None = None
+    folder_id: str | None = None
+    created_at: str = Field(default_factory=_now)
+
+
+class Folder(_Doc):
+    name: str
+    parent_id: str | None = None  # nullable for top-level folders
     created_at: str = Field(default_factory=_now)
 
 

@@ -143,17 +143,10 @@ def get_ai_provider() -> AIProvider:
     if _provider is not None:
         return _provider
 
-    settings = get_settings()
-    if settings.ai_provider == "groq":
-        from app.ai.groq_provider import GroqProvider
+    _ = get_settings()
+    from app.ai.groq_provider import GroqProvider
 
-        _provider = GroqProvider()
-    elif settings.ai_provider == "gemini":
-        from app.ai.gemini_provider import GeminiProvider
-
-        _provider = GeminiProvider()
-    else:
-        raise ValueError(f"Unknown AI provider: {settings.ai_provider}")
+    _provider = GroqProvider()
 
     print(f"[AI] Provider: {_provider.name}")
     return _provider

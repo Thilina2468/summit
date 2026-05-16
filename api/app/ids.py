@@ -63,3 +63,7 @@ def change_id() -> str:
 
 def ai_call_id() -> str:
     return _id("aic_")
+
+
+def folder_id() -> str:
+    return _id("fld_")

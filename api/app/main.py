@@ -38,21 +38,29 @@ app.add_middleware(
 )
 
 # Register routes
+from app.routes.audio import router as audio_router
 from app.routes.chat import router as chat_router
 from app.routes.finalize import router as finalize_router
+from app.routes.folders import router as folders_router
+from app.routes.generate import router as generate_router
 from app.routes.meetings import router as meetings_router
 from app.routes.projects import router as projects_router
 from app.routes.search import router as search_router
 from app.routes.stats import router as stats_router
+from app.routes.transcribe import router as transcribe_router
 from app.routes.voice import router as voice_router
 
 app.include_router(projects_router)
+app.include_router(folders_router)
 app.include_router(meetings_router)
 app.include_router(chat_router)
 app.include_router(search_router)
 app.include_router(finalize_router)
+app.include_router(generate_router)
 app.include_router(stats_router)
+app.include_router(transcribe_router)
 app.include_router(voice_router)
+app.include_router(audio_router)
 
 
 @app.get("/health", tags=["meta"])

@@ -35,11 +35,13 @@ async def chat(body: ChatBody, db: AsyncIOMotorDatabase = Depends(get_db)):
         else:
             conv_id = conversation_id()
             await db.conversations.insert_one(
-                Conversation(id=conv_id, project_id=body.project_id).model_dump(by_alias=True)
+                Conversation(_id=conv_id, project_id=body.project_id).model_dump(by_alias=True)
             )
 
     await db.messages.insert_one(
-        Message(id=message_id(), conversation_id=conv_id, role="user", content=body.message).model_dump(by_alias=True)
+        Message(_id=message_id(), conversation_id=conv_id, role="user", content=body.message).model_dump(
+            by_alias=True
+        )
     )
 
     context: list[str] = []
@@ -63,7 +65,9 @@ async def chat(body: ChatBody, db: AsyncIOMotorDatabase = Depends(get_db)):
         yield {"data": "[DONE]"}
 
         await db.messages.insert_one(
-            Message(id=message_id(), conversation_id=conv_id, role="assistant", content=full).model_dump(by_alias=True)
+            Message(_id=message_id(), conversation_id=conv_id, role="assistant", content=full).model_dump(
+                by_alias=True
+            )
         )
         ms = int((time.time() - start) * 1000)
         print(f"   [OK] Response: {len(full)} chars in {ms}ms")

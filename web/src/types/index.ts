@@ -5,6 +5,14 @@ export interface Project {
   description: string;
   created_at: string;
   meeting_count?: number;
+  folder_id?: string | null;
+}
+
+export interface Folder {
+  id: string;
+  name: string;
+  parent_id: string | null;
+  created_at: string;
 }
 
 export interface Meeting {

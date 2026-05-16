@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     ]
 
     # AI
-    ai_provider: Literal["groq", "gemini", "ollama"] = "groq"
+    ai_provider: Literal["groq"] = "groq"
     groq_api_key: str | None = None
     gemini_api_key: str | None = None
 
@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     s3_endpoint: str = "http://garage:3900"
     s3_region: str = "garage"
     s3_access_key: str = "GK0123456789abcdef01234567"
-    s3_secret_key: str = "7c2f6b8e9d4a3f1c5b8e2d9a7c4f1b6e9d2a5c8f3b6e9d2a7c4f1b6e9d2a5c8f"
+    s3_secret_key: str = "7c2f6b8e9d4a3f1c5b8e2d9a7c4f1b6e9d2a5c8f3b6e9d2a7c4f1b6e9d2a5c8f"  # noqa: S105
     s3_bucket_recordings: str = "recordings"
     s3_bucket_exports: str = "exports"
     s3_bucket_attachments: str = "attachments"

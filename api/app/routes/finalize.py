@@ -76,7 +76,7 @@ async def finalize(body: FinalizeBody, db: AsyncIOMotorDatabase = Depends(get_db
             s.id = s.id or segment_id()
             segment_docs.append(
                 TranscriptSegment(
-                    id=s.id,
+                    _id=s.id,
                     meeting_id=mid,
                     start_ms=s.start_ms,
                     end_ms=s.end_ms,
@@ -96,7 +96,7 @@ async def finalize(body: FinalizeBody, db: AsyncIOMotorDatabase = Depends(get_db
             st["turns"] += 1
         speaker_docs = [
             Speaker(
-                id=speaker_id(),
+                _id=speaker_id(),
                 project_id=meeting["project_id"],
                 label=label,
                 total_talk_ms=st["ms"],
@@ -130,7 +130,7 @@ async def finalize(body: FinalizeBody, db: AsyncIOMotorDatabase = Depends(get_db
         for t in topics:
             tid = topic_id()
             topic_docs.append(
-                Topic(id=tid, project_id=meeting["project_id"], name=t).model_dump(by_alias=True)
+                Topic(_id=tid, project_id=meeting["project_id"], name=t).model_dump(by_alias=True)
             )
             meeting_topic_docs.append(
                 MeetingTopic(meeting_id=mid, topic_id=tid).model_dump(by_alias=True)
@@ -148,7 +148,7 @@ async def finalize(body: FinalizeBody, db: AsyncIOMotorDatabase = Depends(get_db
         decisions = await provider.extract_decisions(result.segments)
         decision_docs = [
             Decision(
-                id=decision_id(),
+                _id=decision_id(),
                 meeting_id=mid,
                 statement=d.statement,
                 rationale=d.rationale,
@@ -167,7 +167,7 @@ async def finalize(body: FinalizeBody, db: AsyncIOMotorDatabase = Depends(get_db
         actions = await provider.extract_action_items(result.segments, speakers_list)
         action_docs = [
             ActionItem(
-                id=action_item_id(),
+                _id=action_item_id(),
                 meeting_id=mid,
                 project_id=meeting["project_id"],
                 title=a.title,
@@ -194,7 +194,7 @@ async def finalize(body: FinalizeBody, db: AsyncIOMotorDatabase = Depends(get_db
         highlights = await provider.extract_highlights(result.segments)
         highlight_docs = [
             Highlight(
-                id=highlight_id(),
+                _id=highlight_id(),
                 meeting_id=mid,
                 start_ms=h.start_ms,
                 end_ms=h.end_ms,
@@ -215,7 +215,7 @@ async def finalize(body: FinalizeBody, db: AsyncIOMotorDatabase = Depends(get_db
             if b.is_new:
                 blocker_docs.append(
                     Blocker(
-                        id=blocker_id(),
+                        _id=blocker_id(),
                         project_id=meeting["project_id"],
                         meeting_id=mid,
                         description=b.description,
@@ -233,7 +233,7 @@ async def finalize(body: FinalizeBody, db: AsyncIOMotorDatabase = Depends(get_db
         short = await provider.summarize(result.segments, "short")
         await db.files.insert_one(
             FileDoc(
-                id=file_id(),
+                _id=file_id(),
                 project_id=meeting["project_id"],
                 meeting_id=mid,
                 kind="summary",
@@ -262,7 +262,7 @@ async def finalize(body: FinalizeBody, db: AsyncIOMotorDatabase = Depends(get_db
         )
         await db.files.insert_one(
             FileDoc(
-                id=file_id(),
+                _id=file_id(),
                 project_id=meeting["project_id"],
                 kind="master",
                 title="Master Document",
