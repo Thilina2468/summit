@@ -145,6 +145,12 @@ vite.config.ts.timestamp-*
 # Bun
 .bun/
 
+# Local data (dev database, audio storage)
+.data/
+
+# Wrangler
+.wrangler/
+
 # IDE / editor
 .vscode/*
 !.vscode/settings.json

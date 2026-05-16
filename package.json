@@ -11,8 +11,9 @@
   },
   "packageManager": "bun@1.3.9",
   "scripts": {
-    "dev": "bun run --hot src/index.ts",
-    "build": "bun build src/index.ts --outdir dist --target bun",
+    "dev": "next dev --turbopack",
+    "build": "next build",
+    "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -22,6 +23,10 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio",
+    "seed": "bun run scripts/seed-demo.ts",
     "prepare": "simple-git-hooks"
   },
   "simple-git-hooks": {
@@ -47,7 +52,10 @@
     "@commitlint/config-conventional": "^19.6.0",
     "@eslint/js": "^9.17.0",
     "@types/bun": "^1.1.14",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
     "@vitest/coverage-v8": "^2.1.8",
+    "drizzle-kit": "^0.31.10",
     "eslint": "^9.17.0",
     "eslint-config-prettier": "^9.1.0",
     "globals": "^15.14.0",
@@ -57,5 +65,27 @@
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.18.2",
     "vitest": "^2.1.8"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "^3.0.75",
+    "@google/genai": "^2.3.0",
+    "@libsql/client": "^0.17.3",
+    "@t3-oss/env-nextjs": "^0.13.11",
+    "@tailwindcss/postcss": "^4.3.0",
+    "ai": "^6.0.184",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "drizzle-orm": "^0.45.2",
+    "lucide-react": "^1.16.0",
+    "nanoid": "^5.1.11",
+    "next": "^16.2.6",
+    "postcss": "^8.5.14",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "tailwind-merge": "^3.6.0",
+    "tailwindcss": "^4.3.0",
+    "zod": "^4.4.3",
+    "zod-to-json-schema": "^3.25.2",
+    "zustand": "^5.0.13"
   }
 }
