@@ -115,10 +115,12 @@ async def _build_rag_context(
 ) -> list[str]:
     """Gather context to anchor the model's answer.
 
-    Order: master doc → most recent summaries → top transcript segments
-    (keyword + vector hits). All scoped to the given project.
+    Order: master doc → most recent summaries → keyword-matched transcript
+    segments. All scoped to the given project. Vector search is intentionally
+    NOT done here — provider.embed() falls back to Gemini and we don't want to
+    burn that quota from the popup. Keyword match is enough for short voice
+    questions over a small project corpus.
     """
-    provider = get_ai_provider()
     parts: list[str] = []
 
     master = (
@@ -154,22 +156,6 @@ async def _build_rag_context(
     ql = question.lower()
     words = [w for w in ql.split() if w]
     matched: list[TranscriptSegment] = [s for s in all_segs if any(w in s.text.lower() for w in words)]
-
-    embedded = [s for s in all_segs if s.embedding]
-    if embedded:
-        try:
-            [query_vec] = await provider.embed([question])
-            scored: list[tuple[TranscriptSegment, float]] = []
-            for seg in embedded:
-                seg_vec = json.loads(seg.embedding) if seg.embedding else []
-                scored.append((seg, _cosine(query_vec, seg_vec)))
-            scored.sort(key=lambda x: x[1], reverse=True)
-            for seg, _ in scored[:5]:
-                if seg not in matched:
-                    matched.append(seg)
-        except Exception as exc:
-            # Vector match is best-effort — fall back to keyword hits if anything goes wrong.
-            print(f"[VOICE] vector match skipped: {exc}")
 
     for seg in matched[:MAX_SEGMENT_HITS]:
         mt = next((m for m in meetings if m.id == seg.meeting_id), None)
