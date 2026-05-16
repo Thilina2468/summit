@@ -13,6 +13,16 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Missing projectId or q' }, { status: 400 });
   }
 
+  const start = Date.now();
+  console.log(`\n🔍 SEARCH — project: ${projectId.slice(0, 16)}… | q: "${q}"`);
+
   const results = await hybridSearch(projectId, q, 10);
+  const ms = Date.now() - start;
+
+  console.log(`   ✅ ${results.length} results in ${ms}ms`);
+  for (const r of results.slice(0, 3)) {
+    console.log(`   → [${r.speaker} @${Math.round(r.startMs / 1000)}s] "${r.text.slice(0, 70)}…" (score: ${r.score.toFixed(4)})`);
+  }
+
   return NextResponse.json({ results });
 }

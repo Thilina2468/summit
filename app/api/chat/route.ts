@@ -18,39 +18,33 @@ export async function POST(req: NextRequest) {
 
   const { projectId, message } = body;
   if (!projectId || !message) {
-    return new Response(JSON.stringify({ error: 'Missing projectId or message' }), {
-      status: 400,
-    });
+    return new Response(JSON.stringify({ error: 'Missing projectId or message' }), { status: 400 });
   }
 
-  // Get or create conversation
-  const convId =
-    body.conversationId ?? (await getOrCreateDefaultConversation(projectId));
+  console.log(`\n💬 CHAT — project: ${projectId.slice(0, 16)}… | "${message.slice(0, 60)}${message.length > 60 ? '…' : ''}"`);
 
-  // Save user message
+  const convId = body.conversationId ?? (await getOrCreateDefaultConversation(projectId));
   await appendMessage({ conversationId: convId, role: 'user', content: message });
 
   // Retrieve context
+  const retrieveStart = Date.now();
   const retrieved = await hybridSearch(projectId, message, 8);
   const context = formatContext(retrieved);
+  console.log(`   🔍 Retrieved ${retrieved.length} segments in ${Date.now() - retrieveStart}ms (FTS${retrieved.some(r => r.score > 0.01) ? ' + vector' : ' only'})`);
 
-  // Get master doc for system context
   const master = await getLatestMaster(projectId);
   if (master?.content) {
     context.unshift(`[Master Document]\n${master.content}`);
+    console.log(`   📄 Master doc loaded (${master.content.length} chars)`);
   }
 
-  // Stream response
   const provider = getAIProvider();
   const chatStart = Date.now();
-  const stream = provider.chat(
-    [{ role: 'user', content: message }],
-    context,
-  );
+  console.log(`   🤖 Streaming from ${provider.name}…`);
 
-  // Collect full response for saving
+  const stream = provider.chat([{ role: 'user', content: message }], context);
+
   let fullResponse = '';
-
   const encoder = new TextEncoder();
   const outputStream = new ReadableStream({
     async start(controller) {
@@ -65,28 +59,20 @@ export async function POST(req: NextRequest) {
         controller.enqueue(encoder.encode('data: [DONE]\n\n'));
         controller.close();
 
-        // Save assistant message + log cost
-        await appendMessage({
-          conversationId: convId,
-          role: 'assistant',
-          content: fullResponse,
-        });
-        await recordAICall({
-          feature: 'chat',
-          model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b',
-          latencyMs: Date.now() - chatStart,
-        });
+        const latency = Date.now() - chatStart;
+        await appendMessage({ conversationId: convId, role: 'assistant', content: fullResponse });
+        await recordAICall({ feature: 'chat', model: provider.name === 'gemini' ? 'gemini-2.5-flash' : 'qwen3:8b', latencyMs: latency });
+
+        console.log(`   ✅ Response: ${fullResponse.length} chars in ${latency}ms`);
+        console.log(`   📝 "${fullResponse.slice(0, 100)}${fullResponse.length > 100 ? '…' : ''}"`);
       } catch (err) {
+        console.error(`   ❌ Chat error: ${err}`);
         controller.error(err);
       }
     },
   });
 
   return new Response(outputStream, {
-    headers: {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      Connection: 'keep-alive',
-    },
+    headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' },
   });
 }

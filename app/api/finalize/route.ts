@@ -3,7 +3,7 @@ import { processMeeting } from '@/lib/pipeline/process-meeting';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 300; // 5 minutes for long meetings
+export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
   const body = (await req.json()) as { meetingId: string };
@@ -12,17 +12,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'meetingId is required' }, { status: 400 });
   }
 
-  try {
-    await processMeeting(body.meetingId, (step, detail) => {
-      console.log(`[pipeline] ${body.meetingId}: ${step}${detail ? ` — ${detail}` : ''}`);
-    });
+  console.log(`\n🚀 FINALIZE — meetingId: ${body.meetingId}`);
+  const start = Date.now();
 
-    return NextResponse.json({ success: true, meetingId: body.meetingId });
+  try {
+    await processMeeting(body.meetingId);
+
+    console.log(`\n🏁 FINALIZE DONE — ${body.meetingId} in ${((Date.now() - start) / 1000).toFixed(1)}s`);
+    return NextResponse.json({ success: true, meetingId: body.meetingId, durationMs: Date.now() - start });
   } catch (err) {
-    console.error('[pipeline] Error:', err);
-    return NextResponse.json(
-      { error: 'Pipeline failed', detail: String(err) },
-      { status: 500 },
-    );
+    console.error(`\n💥 FINALIZE FAILED — ${body.meetingId} after ${((Date.now() - start) / 1000).toFixed(1)}s: ${err}`);
+    return NextResponse.json({ error: 'Pipeline failed', detail: String(err) }, { status: 500 });
   }
 }
