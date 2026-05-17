@@ -4,6 +4,45 @@ const { useState: useSt, useRef: useRf, useEffect: useEf } = React;
 
 const API = '/api'; // Vite proxies to localhost:8000
 
+// Simple markdown renderer
+const Md = ({ text }) => {
+  if (!text) return null;
+  const lines = text.split('\n');
+  const elements = [];
+  let listItems = [];
+  const flushList = () => {
+    if (listItems.length > 0) {
+      elements.push(React.createElement('ul', { key: 'ul-' + elements.length, style: { margin: '6px 0', paddingLeft: 18 } }, ...listItems));
+      listItems = [];
+    }
+  };
+  const renderInline = (str) => {
+    const parts = []; let last = 0;
+    const re = /\*\*(.+?)\*\*|__(.+?)__/g; let match;
+    while ((match = re.exec(str)) !== null) {
+      if (match.index > last) parts.push(str.slice(last, match.index));
+      parts.push(React.createElement('strong', { key: 'b-' + match.index }, match[1] || match[2]));
+      last = re.lastIndex;
+    }
+    if (last < str.length) parts.push(str.slice(last));
+    return parts.length > 0 ? parts : str;
+  };
+  lines.forEach((line, i) => {
+    const trimmed = line.trim();
+    if (!trimmed) { flushList(); return; }
+    if (trimmed.startsWith('### ')) { flushList(); elements.push(React.createElement('div', { key: i, style: { fontWeight: 600, marginTop: 10, marginBottom: 4 } }, renderInline(trimmed.slice(4)))); return; }
+    if (trimmed.startsWith('## ')) { flushList(); elements.push(React.createElement('div', { key: i, style: { fontWeight: 600, marginTop: 12, marginBottom: 4 } }, renderInline(trimmed.slice(3)))); return; }
+    if (trimmed.startsWith('# ')) { flushList(); elements.push(React.createElement('div', { key: i, style: { fontWeight: 600, marginTop: 12, marginBottom: 4 } }, renderInline(trimmed.slice(2)))); return; }
+    const bulletMatch = trimmed.match(/^[\*\-\+]\s+(.*)/) || trimmed.match(/^\d+\.\s+(.*)/);
+    if (bulletMatch) { listItems.push(React.createElement('li', { key: i, style: { marginBottom: 2 } }, renderInline(bulletMatch[1]))); return; }
+    if (trimmed.startsWith('*') && trimmed.length > 1) { listItems.push(React.createElement('li', { key: i, style: { marginBottom: 2 } }, renderInline(trimmed.slice(1).trim()))); return; }
+    flushList();
+    elements.push(React.createElement('div', { key: i, style: { marginBottom: 4 } }, renderInline(trimmed)));
+  });
+  flushList();
+  return React.createElement('div', null, ...elements);
+};
+
 const Topbar = ({ left, center, right }) => (
   <div className="topbar">
     <div className="left">{left}</div>
@@ -454,4 +493,4 @@ const ChatBar = ({ placeholder = 'Ask Summit anything...', projectId, onResponse
   );
 };
 
-Object.assign(window, { Topbar, Brand, BackButton, Crumb, NavPill, ChatBar, ThemeToggle });
+Object.assign(window, { Topbar, Brand, BackButton, Crumb, NavPill, ChatBar, ThemeToggle, Md });

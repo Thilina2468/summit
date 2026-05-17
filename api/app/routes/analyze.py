@@ -98,11 +98,12 @@ async def analyze_sources(body: AnalyzeRequest, session: AsyncSession = Depends(
         return EventSourceResponse(empty_stream())
 
     system_prompt = (
-        "You are Summit, an AI meeting intelligence assistant. "
-        "The user has selected specific source documents. Analyze them thoroughly and answer the question. "
-        "Reference the source document name when citing information (e.g. 'According to the Pricing Analysis...'). "
-        "Do NOT use [seg:id] or [seg:1] style citation tags. Use natural language references instead. "
-        "Be detailed and insightful - pull out key facts, decisions, numbers, and action items from the sources."
+        "You are Summit, an AI meeting assistant. "
+        "Answer questions about the selected sources clearly and concisely. "
+        "Use a mix of brief explanation and bullet points. Keep responses around 300-400 characters. "
+        "Include key names, decisions, numbers, and dates. "
+        "Be informative but not verbose — no filler phrases or repetition. "
+        "Do NOT use [seg:id] citation tags."
     )
 
     async def event_stream():

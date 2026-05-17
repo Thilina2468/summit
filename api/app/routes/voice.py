@@ -22,6 +22,11 @@ from app.db.models import (
     TranscriptSegment,
     Conversation,
     Message,
+    Decision,
+    ActionItem,
+    Blocker,
+    Source,
+    Project,
 )
 from app.ids import conversation_id, message_id, segment_id
 
@@ -30,6 +35,52 @@ router = APIRouter(tags=["voice"])
 # TTS voice config — Orpheus v1 English on Groq
 TTS_MODEL = "canopylabs/orpheus-v1-english"
 TTS_VOICE = "daniel"
+
+
+async def build_project_context(session, project_id: str, question: str = "") -> list[str]:
+    """Build comprehensive context from ALL project data."""
+    context = []
+    project = await session.get(Project, project_id)
+    if project:
+        context.append(f"[Project: {project.name}]\nCategory: {project.category}\nDescription: {project.description or 'N/A'}")
+    meetings = (await session.exec(select(Meeting).where(Meeting.project_id == project_id))).all()
+    mids = [m.id for m in meetings]
+    if meetings:
+        context.append("[Meetings]\n" + "\n".join(f"- {m.title} ({m.status}, {m.type})" for m in meetings))
+    if not mids:
+        return context
+    for mid in mids:
+        sources = (await session.exec(select(Source).where(Source.meeting_id == mid))).all()
+        for src in sources:
+            if src.content and len(src.content.strip()) > 5:
+                context.append(f"[Source: {src.name}]\n{src.content[:4000]}")
+    all_segs = (await session.exec(select(TranscriptSegment).where(TranscriptSegment.meeting_id.in_(mids)).order_by(TranscriptSegment.start_ms))).all()
+    if all_segs:
+        for m in meetings:
+            m_segs = [s for s in all_segs if s.meeting_id == m.id]
+            if m_segs:
+                transcript = "\n".join(f"[{s.speaker}] {s.text}" for s in m_segs[:30])
+                context.append(f"[Transcript: {m.title}]\n{transcript}")
+    all_decisions = []
+    for mid in mids:
+        decs = (await session.exec(select(Decision).where(Decision.meeting_id == mid))).all()
+        all_decisions.extend(decs)
+    if all_decisions:
+        context.append("[Decisions]\n" + "\n".join(f"- {d.statement} (status: {d.status})" for d in all_decisions))
+    actions = (await session.exec(select(ActionItem).where(ActionItem.project_id == project_id))).all()
+    if actions:
+        context.append("[Action Items]\n" + "\n".join(f"- {a.title} | Owner: {a.owner_speaker or '?'} | Due: {a.due_date or 'TBD'} | Status: {a.status}" for a in actions))
+    blockers = (await session.exec(select(Blocker).where(Blocker.project_id == project_id))).all()
+    if blockers:
+        context.append("[Blockers]\n" + "\n".join(f"- {b.description} | Owner: {b.owner or '?'} | Status: {b.status}" for b in blockers))
+    master = (await session.exec(select(FileDoc).where(FileDoc.project_id == project_id, FileDoc.kind == "master").order_by(FileDoc.version.desc()).limit(1))).first()
+    if master:
+        context.append(f"[Master Document]\n{master.content[:3000]}")
+    files = (await session.exec(select(FileDoc).where(FileDoc.project_id == project_id, FileDoc.kind != "master"))).all()
+    for f in files[:5]:
+        if f.content:
+            context.append(f"[{f.kind.title()}: {f.title}]\n{f.content[:2000]}")
+    return context
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
@@ -84,6 +135,9 @@ async def voice_chat(
                 file=(f"audio.{ext}", audio_file),
                 model="whisper-large-v3-turbo",
                 response_format="text",
+                language="en",
+                temperature=0.0,
+                prompt="Meeting transcript. Speakers discuss project updates, decisions, action items, timelines, sprint review.",
             )
         user_question = str(transcription).strip()
     finally:
@@ -96,81 +150,9 @@ async def voice_chat(
         return {"error": "No speech detected", "transcription": ""}
 
     # ── Step 3: Search project context (segments + master doc) ──
-    print("   [STEP] Searching project context...")
-
-    # Get all meetings for this project
-    meetings = (
-        await session.exec(select(Meeting).where(Meeting.project_id == project_id))
-    ).all()
-    meeting_ids = [m.id for m in meetings]
-
-    context_parts: list[str] = []
-
-    # Get master doc
-    master = (
-        await session.exec(
-            select(FileDoc)
-            .where(FileDoc.project_id == project_id, FileDoc.kind == "master")
-            .order_by(FileDoc.version.desc())
-            .limit(1)
-        )
-    ).first()
-    if master:
-        context_parts.append(f"[Master Document]\n{master.content}")
-
-    # Get summaries
-    summaries = (
-        await session.exec(
-            select(FileDoc).where(
-                FileDoc.project_id == project_id, FileDoc.kind == "summary"
-            )
-        )
-    ).all()
-    for s in summaries[:3]:
-        context_parts.append(f"[Summary: {s.title}]\n{s.content}")
-
-    # Search transcript segments by keyword
-    if meeting_ids:
-        all_segs = (
-            await session.exec(
-                select(TranscriptSegment).where(
-                    TranscriptSegment.meeting_id.in_(meeting_ids)
-                )
-            )
-        ).all()
-
-        # Keyword match
-        ql = user_question.lower()
-        matched = [s for s in all_segs if any(w in s.text.lower() for w in ql.split())]
-
-        # Vector match if embeddings exist
-        embedded = [s for s in all_segs if s.embedding]
-        if embedded:
-            try:
-                [query_vec] = await provider.embed([user_question])
-                scored = []
-                for seg in embedded:
-                    seg_vec = json.loads(seg.embedding)
-                    score = _cosine(query_vec, seg_vec)
-                    scored.append((seg, score))
-                scored.sort(key=lambda x: x[1], reverse=True)
-                for seg, _ in scored[:5]:
-                    if seg not in matched:
-                        matched.append(seg)
-            except Exception:
-                pass
-
-        # Add top matched segments as context
-        for seg in matched[:8]:
-            m = next((mt for mt in meetings if mt.id == seg.meeting_id), None)
-            mtitle = m.title if m else "Unknown"
-            mins = seg.start_ms // 60000
-            secs = (seg.start_ms % 60000) // 1000
-            context_parts.append(
-                f"[seg:{seg.id} | meeting:{mtitle} | {mins:02d}:{secs:02d} | {seg.speaker}]\n{seg.text}"
-            )
-
-    print(f"   [OK] {len(context_parts)} context chunks found")
+    print("   [STEP] Building project context...")
+    context_parts = await build_project_context(session, project_id, user_question)
+    print(f"   [OK] {len(context_parts)} context chunks")
 
     # ── Step 4: Get or create conversation ──
     existing_conv = (
@@ -245,36 +227,7 @@ async def text_voice_chat(
     print(f"\n[VOICE/TEXT] project: {project_id[:16]}... | \"{question[:60]}\"")
 
     # Get project context
-    meetings = (
-        await session.exec(select(Meeting).where(Meeting.project_id == project_id))
-    ).all()
-    meeting_ids = [m.id for m in meetings]
-
-    context_parts: list[str] = []
-
-    master = (
-        await session.exec(
-            select(FileDoc)
-            .where(FileDoc.project_id == project_id, FileDoc.kind == "master")
-            .order_by(FileDoc.version.desc())
-            .limit(1)
-        )
-    ).first()
-    if master:
-        context_parts.append(f"[Master Document]\n{master.content}")
-
-    if meeting_ids:
-        all_segs = (
-            await session.exec(
-                select(TranscriptSegment).where(
-                    TranscriptSegment.meeting_id.in_(meeting_ids)
-                )
-            )
-        ).all()
-        ql = question.lower()
-        matched = [s for s in all_segs if any(w in s.text.lower() for w in ql.split())]
-        for seg in matched[:8]:
-            context_parts.append(f"[seg:{seg.id} | {seg.speaker}] {seg.text}")
+    context_parts = await build_project_context(session, project_id, question)
 
     async def event_stream():
         full = ""
@@ -375,6 +328,9 @@ async def voice_full_pipeline(
                     file=(f"audio.{ext}", af),
                     model="whisper-large-v3-turbo",
                     response_format="text",
+                    language="en",
+                    temperature=0.0,
+                    prompt="Meeting transcript. Speakers discuss project updates, decisions, action items, timelines, sprint review.",
                 )
             user_question = str(transcription).strip()
         finally:
@@ -386,44 +342,7 @@ async def voice_full_pipeline(
     print(f"[VOICE/FULL] Q: \"{user_question[:80]}\"")
 
     # ── Step 2: Get project context ──
-    meetings = (await session.exec(select(Meeting).where(Meeting.project_id == project_id))).all()
-    meeting_ids = [m.id for m in meetings]
-    context_parts: list[str] = []
-
-    master = (await session.exec(
-        select(FileDoc).where(FileDoc.project_id == project_id, FileDoc.kind == "master")
-        .order_by(FileDoc.version.desc()).limit(1)
-    )).first()
-    if master:
-        context_parts.append(f"[Master Document]\n{master.content}")
-
-    if meeting_ids:
-        all_segs = (await session.exec(
-            select(TranscriptSegment).where(TranscriptSegment.meeting_id.in_(meeting_ids))
-        )).all()
-        ql = user_question.lower()
-        matched = [s for s in all_segs if any(w in s.text.lower() for w in ql.split())]
-
-        embedded = [s for s in all_segs if s.embedding]
-        if embedded:
-            try:
-                [query_vec] = await provider.embed([user_question])
-                scored = []
-                for seg in embedded:
-                    seg_vec = json.loads(seg.embedding)
-                    score = _cosine(query_vec, seg_vec)
-                    scored.append((seg, score))
-                scored.sort(key=lambda x: x[1], reverse=True)
-                for seg, _ in scored[:5]:
-                    if seg not in matched:
-                        matched.append(seg)
-            except Exception:
-                pass
-
-        for seg in matched[:8]:
-            m = next((mt for mt in meetings if mt.id == seg.meeting_id), None)
-            mtitle = m.title if m else "Meeting"
-            context_parts.append(f"[{mtitle} | {seg.speaker}] {seg.text}")
+    context_parts = await build_project_context(session, project_id, user_question)
 
     # ── Step 3: Stream answer + generate TTS ──
     async def event_stream():
@@ -503,6 +422,9 @@ async def transcribe_meeting(
                 model="whisper-large-v3-turbo",
                 response_format="verbose_json",
                 timestamp_granularities=["segment"],
+                language="en",
+                temperature=0.0,
+                prompt="Meeting transcript. Speakers discuss project updates, decisions, action items, timelines, sprint review.",
             )
     finally:
         os.unlink(tmp_path)
@@ -510,6 +432,21 @@ async def transcribe_meeting(
     raw_segments = getattr(result, "segments", []) or []
     full_text = getattr(result, "text", "") or ""
     language = getattr(result, "language", "en") or "en"
+
+    # Filter out low-confidence segments (hallucination noise)
+    def _is_noise(seg) -> bool:
+        no_speech = getattr(seg, "no_speech_prob", None) or seg.get("no_speech_prob", 0) if not hasattr(seg, "no_speech_prob") else seg.no_speech_prob
+        if no_speech > 0.9:
+            return True
+        text = (getattr(seg, "text", "") if hasattr(seg, "text") else seg.get("text", "")).strip()
+        if not text:
+            return True
+        non_ascii = sum(1 for c in text if ord(c) > 127)
+        if len(text) > 0 and non_ascii / len(text) > 0.30:
+            return True
+        return False
+
+    raw_segments = [s for s in raw_segments if not _is_noise(s)]
 
     t_transcribe = int((time.time() - t0) * 1000)
     print(f"   [OK] Transcribed in {t_transcribe}ms: {len(raw_segments)} segments, {len(full_text)} chars")
@@ -578,3 +515,32 @@ async def transcribe_meeting(
         "segment_count": len(segments),
         "saved": saved,
     }
+
+
+@router.post("/meetings/refine-transcript")
+async def refine_transcript(
+    raw_text: str = Form(...),
+    speaker_count: int = Form(default=1),
+):
+    provider = get_ai_provider()
+    t0 = time.time()
+    prompt = f"""You are a transcript editor. Clean up this raw meeting transcript.
+RULES:
+- Remove any non-English text
+- Remove filler sounds, repeated nonsense, and artifacts
+- Keep ALL meaningful English content
+- Maintain speaker labels exactly as they are
+- Fix obvious transcription errors
+- If entirely noise, return: [No meaningful content detected]
+- There are approximately {speaker_count} speaker(s)
+
+RAW TRANSCRIPT:
+{raw_text}
+
+CLEANED TRANSCRIPT:"""
+    full = ""
+    async for chunk in provider.chat_stream([{"role": "user", "content": prompt}], []):
+        full += chunk
+    ms = int((time.time() - t0) * 1000)
+    print(f"[REFINE] {len(raw_text)} chars -> {len(full)} chars in {ms}ms")
+    return {"refined": full.strip()}

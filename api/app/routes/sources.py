@@ -81,6 +81,46 @@ async def list_sources(meeting_id: str, session: AsyncSession = Depends(get_sess
     return {"sources": [{"id": s.id, "name": s.name, "file_type": s.file_type, "size_bytes": s.size_bytes, "has_content": s.content is not None, "created_at": s.created_at} for s in sources]}
 
 
+@router.get("/sources/{sid}")
+async def get_source(sid: str, session: AsyncSession = Depends(get_session)) -> dict:
+    source = await session.get(Source, sid)
+    if not source:
+        return {"error": "not found"}
+    result = {"id": source.id, "name": source.name, "file_type": source.file_type, "size_bytes": source.size_bytes, "created_at": source.created_at}
+    if source.content:
+        result["content"] = source.content
+    elif source.file_path and os.path.exists(source.file_path):
+        ext = source.file_type.lower()
+        if ext == "pdf":
+            try:
+                import fitz
+                doc = fitz.open(source.file_path)
+                text = ""
+                for page in doc:
+                    text += page.get_text() + "\n"
+                doc.close()
+                result["content"] = text.strip()
+            except Exception:
+                result["content"] = "[PDF content - download to view]"
+        else:
+            result["content"] = f"[Binary file: {source.name}]"
+    return result
+
+
+@router.get("/sources/{sid}/download")
+async def download_source(sid: str, session: AsyncSession = Depends(get_session)):
+    from fastapi.responses import FileResponse, Response
+    source = await session.get(Source, sid)
+    if not source:
+        return {"error": "not found"}
+    if source.content:
+        return Response(content=source.content.encode(), media_type="text/plain",
+                       headers={"Content-Disposition": f"attachment; filename={source.name}"})
+    if source.file_path and os.path.exists(source.file_path):
+        return FileResponse(source.file_path, filename=source.name)
+    return {"error": "file not found"}
+
+
 @router.delete("/sources/{sid}")
 async def delete_source(sid: str, session: AsyncSession = Depends(get_session)) -> dict:
     source = await session.get(Source, sid)

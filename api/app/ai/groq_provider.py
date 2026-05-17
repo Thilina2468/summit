@@ -286,7 +286,7 @@ class GroqProvider(AIProvider):
 
     async def chat_stream(self, messages: list[dict[str, str]], context: list[str]) -> AsyncIterator[str]:
         c = _client()
-        sys_msg = f"You are Summit, an AI meeting assistant. Answer questions using the provided context. Reference source names naturally. NEVER include citation tags like [seg:...] or [seg:id] or any bracketed references in your response — just speak naturally.\n\nContext:\n{chr(10).join(context)}"
+        sys_msg = f"You are Summit, an AI project intelligence assistant. You have access to ALL data for this project — every meeting, source document, transcript, decision, action item, and blocker. Answer clearly and concisely (~300-400 chars). Use bullet points. Include names, decisions, numbers, dates. No [seg:id] tags.\n\nProject Context:\n{chr(10).join(context)}"
         stream = c.chat.completions.create(
             model=SMART,
             messages=[{"role": "system", "content": sys_msg}, *messages],
