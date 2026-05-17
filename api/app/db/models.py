@@ -16,6 +16,8 @@ class Project(SQLModel, table=True):
     name: str
     category: str = "other"  # saas | media | web-service | other
     description: str | None = None
+    brief_text: str | None = None
+    brief_generated_at: str | None = None
     created_at: str = Field(default_factory=_now)
 
 
@@ -25,6 +27,7 @@ class Meeting(SQLModel, table=True):
     id: str = Field(primary_key=True)
     project_id: str = Field(foreign_key="projects.id")
     title: str | None = None
+    description: str | None = None
     type: str = "in_person"  # in_person | online
     duration_sec: int | None = None
     status: str = "recording"  # recording | processing | ready | failed

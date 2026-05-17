@@ -141,3 +141,141 @@ async def project_files(pid: str, session: AsyncSession = Depends(get_session)) 
     """Get all generated files for a project."""
     files = (await session.exec(select(FileDoc).where(FileDoc.project_id == pid))).all()
     return [f.model_dump() for f in files]
+
+
+@router.get("/{pid}/action-items")
+async def project_action_items(
+    pid: str,
+    include_done: bool = False,
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """All action items across the project, joined with their source meeting title."""
+    stmt = select(ActionItem).where(ActionItem.project_id == pid)
+    if not include_done:
+        stmt = stmt.where(ActionItem.status != "done").where(ActionItem.status != "cancelled")
+    items = (await session.exec(stmt.order_by(ActionItem.created_at.desc()))).all()
+
+    mtg_titles: dict[str, str] = {}
+    if items:
+        mids = list({i.meeting_id for i in items if i.meeting_id})
+        meetings = (await session.exec(select(Meeting).where(Meeting.id.in_(mids)))).all()
+        mtg_titles = {m.id: (m.title or "Untitled") for m in meetings}
+
+    return {
+        "items": [
+            {
+                **i.model_dump(),
+                "meeting_title": mtg_titles.get(i.meeting_id or "", ""),
+            }
+            for i in items
+        ]
+    }
+
+
+class UpdateActionItemBody(BaseModel):
+    status: str | None = None
+    title: str | None = None
+
+
+@router.patch("/action-items/{aid}")
+async def update_action_item(aid: str, body: UpdateActionItemBody, session: AsyncSession = Depends(get_session)) -> dict:
+    a = await session.get(ActionItem, aid)
+    if not a:
+        return {"error": "not found"}
+    if body.status is not None:
+        a.status = body.status
+    if body.title is not None:
+        a.title = body.title
+    session.add(a)
+    await session.commit()
+    return a.model_dump()
+
+
+@router.get("/{pid}/brief")
+async def project_brief(
+    pid: str,
+    refresh: bool = False,
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Return cached brief or generate fresh. AI brief synthesises recent meetings."""
+    from datetime import datetime
+
+    p = await session.get(Project, pid)
+    if not p:
+        return {"error": "not found"}
+
+    # Pull last 5 meetings' material for context
+    meetings = (
+        await session.exec(
+            select(Meeting)
+            .where(Meeting.project_id == pid)
+            .order_by(Meeting.created_at.desc())
+            .limit(5)
+        )
+    ).all()
+
+    # Cache hit: if not forced and there's a cached brief newer than the latest meeting, return it
+    if not refresh and p.brief_text and p.brief_generated_at:
+        latest_mtg = meetings[0].created_at if meetings else None
+        if not latest_mtg or p.brief_generated_at >= latest_mtg:
+            return {"brief": p.brief_text, "generated_at": p.brief_generated_at, "cached": True}
+
+    if not meetings:
+        return {"brief": "", "generated_at": None, "cached": False}
+
+    # Gather material across meetings: titles + descriptions + decisions + action items
+    mids = [m.id for m in meetings]
+    decisions = (await session.exec(select(Decision).where(Decision.meeting_id.in_(mids)))).all()
+    actions = (await session.exec(select(ActionItem).where(ActionItem.project_id == pid))).all()
+    open_actions = [a for a in actions if a.status in ("open", "in_progress")]
+
+    parts: list[str] = []
+    parts.append(f"Project: {p.name}")
+    if p.description:
+        parts.append(f"Project description: {p.description}")
+    parts.append(f"Total meetings: {len(meetings)}")
+    parts.append("\nRecent meetings:")
+    for m in meetings:
+        line = f"- {m.title or 'Untitled'} ({m.created_at[:10]})"
+        if m.description:
+            line += f": {m.description}"
+        parts.append(line)
+    if decisions:
+        parts.append("\nRecent decisions:")
+        for d in decisions[:8]:
+            parts.append(f"- {d.statement}")
+    if open_actions:
+        parts.append("\nOpen action items:")
+        for a in open_actions[:8]:
+            owner = f" [{a.owner_speaker}]" if a.owner_speaker else ""
+            parts.append(f"- {a.title}{owner}")
+
+    context = "\n".join(parts)
+
+    prompt = (
+        "You are an executive assistant. Write a 3-4 sentence project brief "
+        "summarising what this project is about, what's happened in recent meetings, "
+        "and what's currently outstanding. Be concrete, factual, and concise. "
+        "Use plain prose — no bullets, no headings.\n\n"
+        f"Context:\n{context}\n\nBrief:"
+    )
+
+    try:
+        from app.ai.provider import get_ai_provider
+        provider = get_ai_provider()
+        chunks: list[str] = []
+        async for chunk in provider.chat_stream([{"role": "user", "content": prompt}], context=[]):
+            chunks.append(chunk)
+        brief = "".join(chunks).strip()
+    except Exception as e:
+        return {"brief": "", "generated_at": None, "cached": False, "error": str(e)}
+
+    if not brief:
+        return {"brief": "", "generated_at": None, "cached": False}
+
+    p.brief_text = brief
+    p.brief_generated_at = datetime.now().isoformat()
+    session.add(p)
+    await session.commit()
+
+    return {"brief": brief, "generated_at": p.brief_generated_at, "cached": False}

@@ -15,6 +15,7 @@ router = APIRouter(prefix="/meetings", tags=["meetings"])
 class CreateMeetingBody(BaseModel):
     project_id: str
     title: str = ""
+    description: str | None = None
     type: str = "in_person"
 
 
@@ -95,10 +96,38 @@ async def get_speakers(mid: str, session: AsyncSession = Depends(get_session)) -
 
 @router.post("", status_code=201)
 async def create_meeting(body: CreateMeetingBody, session: AsyncSession = Depends(get_session)) -> dict:
-    m = Meeting(id=meeting_id(), project_id=body.project_id, title=body.title, type=body.type)
+    m = Meeting(
+        id=meeting_id(),
+        project_id=body.project_id,
+        title=body.title,
+        description=body.description,
+        type=body.type,
+    )
     session.add(m)
     await session.commit()
     return {"id": m.id}
+
+
+class UpdateMeetingBody(BaseModel):
+    title: str | None = None
+    description: str | None = None
+    type: str | None = None
+
+
+@router.patch("/{mid}")
+async def update_meeting(mid: str, body: UpdateMeetingBody, session: AsyncSession = Depends(get_session)) -> dict:
+    m = await session.get(Meeting, mid)
+    if not m:
+        return {"error": "not found"}
+    if body.title is not None:
+        m.title = body.title
+    if body.description is not None:
+        m.description = body.description
+    if body.type is not None:
+        m.type = body.type
+    session.add(m)
+    await session.commit()
+    return {"id": m.id, "title": m.title, "description": m.description, "type": m.type}
 
 
 @router.delete("/{mid}")
