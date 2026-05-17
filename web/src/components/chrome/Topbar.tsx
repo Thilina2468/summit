@@ -1,4 +1,5 @@
-import { Bell, Search, Sun, Moon, SummitMark } from "./Icons";
+import { Search, Sun, Moon, SummitMark } from "./Icons";
+import { Input } from "@/components/ui/Input";
 import type { Theme } from "@/hooks/use-theme";
 
 interface TopbarProps {
@@ -6,8 +7,8 @@ interface TopbarProps {
   right?: React.ReactNode;
   theme: Theme;
   onToggleTheme: () => void;
-  onSearch: () => void;
-  onNotifications?: () => void;
+  searchQuery?: string;
+  onSearchQueryChange?: (q: string) => void;
 }
 
 export function Topbar({
@@ -15,26 +16,26 @@ export function Topbar({
   right,
   theme,
   onToggleTheme,
-  onSearch,
-  onNotifications,
+  searchQuery = "",
+  onSearchQueryChange,
 }: TopbarProps) {
   return (
     <header className="topbar">
       <div className="topbar-left">{left}</div>
       <div className="topbar-right">
         {right}
-        <button className="btn-icon" onClick={onSearch} aria-label="Search">
-          <Search size={14} />
-        </button>
-        <button
-          className="btn-icon"
-          onClick={onNotifications}
-          aria-label="Notifications"
-          style={{ position: "relative" }}
-        >
-          <Bell size={14} />
-          <span className="notif-dot" />
-        </button>
+        <div className="topbar-search">
+          <span className="icon">
+            <Search size={13} />
+          </span>
+          <Input
+            type="search"
+            placeholder="Search"
+            value={searchQuery}
+            onChange={(e) => onSearchQueryChange?.(e.target.value)}
+            aria-label="Search"
+          />
+        </div>
         <button className="btn-icon" onClick={onToggleTheme} aria-label="Toggle theme">
           {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
         </button>

@@ -12,7 +12,7 @@ export function App() {
   const [route, setRoute] = useState<Route>("home");
   const [_currentProject, setCurrentProject] = useState<string | null>(null);
   const [currentMeeting, setCurrentMeeting] = useState<string | null>(null);
-  const [_searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const { theme, toggle } = useTheme();
 
   const navigate = (r: string, id?: string) => {
@@ -37,11 +37,6 @@ export function App() {
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setSearchOpen((o) => !o);
-        return;
-      }
       if (e.key === "Escape" && route !== "home") {
         navigate("home");
       }
@@ -53,7 +48,8 @@ export function App() {
   const shared = {
     theme,
     onToggleTheme: toggle,
-    onSearch: () => setSearchOpen(true),
+    searchQuery,
+    onSearchQueryChange: setSearchQuery,
     onNavigate: navigate,
   };
 

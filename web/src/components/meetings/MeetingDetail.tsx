@@ -10,11 +10,19 @@ interface Props {
   meetingId: string;
   theme: Theme;
   onToggleTheme: () => void;
-  onSearch: () => void;
+  searchQuery?: string;
+  onSearchQueryChange?: (q: string) => void;
   onNavigate: (route: string) => void;
 }
 
-export function MeetingDetail({ meetingId, theme, onToggleTheme, onSearch, onNavigate }: Props) {
+export function MeetingDetail({
+  meetingId,
+  theme,
+  onToggleTheme,
+  searchQuery,
+  onSearchQueryChange,
+  onNavigate,
+}: Props) {
   const { data, status } = useApi(() => getMeetingDetail(meetingId));
   const [chatOpen, setChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
@@ -72,7 +80,8 @@ export function MeetingDetail({ meetingId, theme, onToggleTheme, onSearch, onNav
         }
         theme={theme}
         onToggleTheme={onToggleTheme}
-        onSearch={onSearch}
+        searchQuery={searchQuery}
+        onSearchQueryChange={onSearchQueryChange}
       />
       <div className="page">
         <div className="page-inner" style={{ padding: "12px 16px", height: "100%" }}>

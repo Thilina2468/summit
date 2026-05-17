@@ -147,25 +147,6 @@ const TopRight = ({ ctx, extra }) => (
     <button className="btn btn-ghost btn-icon" aria-label="Search" onClick={ctx.openSearch}>
       <Icons.Search size={14} />
     </button>
-    <button
-      className="btn btn-ghost btn-icon"
-      aria-label="Notifications"
-      onClick={ctx.openNotifications}
-    >
-      <Icons.Bell size={14} />
-      <span
-        style={{
-          position: "absolute",
-          top: 3,
-          right: 3,
-          width: 6,
-          height: 6,
-          borderRadius: "50%",
-          background: "hsl(var(--indigo))",
-          boxShadow: "0 0 0 2px hsl(var(--background))",
-        }}
-      />
-    </button>
     <ThemeToggle theme={ctx.theme} onChange={ctx.setTheme} />
     <div style={{ width: 1, height: 18, background: "hsl(var(--border))", margin: "0 4px" }} />
     <button

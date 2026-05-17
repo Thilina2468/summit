@@ -9,12 +9,20 @@ import type { Theme } from "@/hooks/use-theme";
 interface Props {
   theme: Theme;
   onToggleTheme: () => void;
-  onSearch: () => void;
+  searchQuery?: string;
+  onSearchQueryChange?: (q: string) => void;
   onNavigate: (route: string) => void;
   onTab: (tab: string) => void;
 }
 
-export function DashboardScreen({ theme, onToggleTheme, onSearch, onNavigate, onTab }: Props) {
+export function DashboardScreen({
+  theme,
+  onToggleTheme,
+  searchQuery,
+  onSearchQueryChange,
+  onNavigate,
+  onTab,
+}: Props) {
   const { data: projects } = useApi(() => listProjects());
   const { data: meetings } = useApi(() => listMeetings());
 
@@ -36,7 +44,8 @@ export function DashboardScreen({ theme, onToggleTheme, onSearch, onNavigate, on
         right={<NavPill active="Dashboard" onChange={onTab} />}
         theme={theme}
         onToggleTheme={onToggleTheme}
-        onSearch={onSearch}
+        searchQuery={searchQuery}
+        onSearchQueryChange={onSearchQueryChange}
       />
       <div className="page">
         <div className="page-inner">

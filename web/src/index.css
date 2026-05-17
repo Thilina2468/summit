@@ -479,6 +479,68 @@ input:focus-visible {
   padding: 3px 5px;
 }
 
+/* ============ Input (shadcn primitive) ============ */
+.input {
+  display: flex;
+  height: 32px;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  border: 1px solid hsl(var(--input));
+  background: hsl(var(--background));
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 13px;
+  color: hsl(var(--foreground));
+  outline: none;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s,
+    background 0.12s;
+}
+.input::placeholder {
+  color: hsl(var(--muted-foreground));
+}
+.input:focus-visible {
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.15);
+}
+.input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* hide the native clear "x" + search decorations so the field stays clean */
+.input[type="search"]::-webkit-search-cancel-button,
+.input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Topbar inline search field */
+.topbar-search {
+  position: relative;
+  width: 240px;
+}
+.topbar-search .icon {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: hsl(var(--muted-foreground));
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.topbar-search .input {
+  height: 30px;
+  padding-left: 28px;
+  background: hsl(var(--secondary));
+  border-color: transparent;
+}
+.topbar-search .input:focus-visible {
+  background: hsl(var(--background));
+  border-color: hsl(var(--ring));
+}
+
 /* ============ Topbar ============ */
 .topbar {
   position: absolute;

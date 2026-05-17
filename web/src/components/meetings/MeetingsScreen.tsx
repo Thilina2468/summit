@@ -9,7 +9,8 @@ import type { Theme } from "@/hooks/use-theme";
 interface Props {
   theme: Theme;
   onToggleTheme: () => void;
-  onSearch: () => void;
+  searchQuery?: string;
+  onSearchQueryChange?: (q: string) => void;
   onNavigate: (route: string) => void;
   onTab: (tab: string) => void;
   onMeeting: (id: string) => void;
@@ -18,12 +19,17 @@ interface Props {
 export function MeetingsScreen({
   theme,
   onToggleTheme,
-  onSearch,
+  searchQuery = "",
+  onSearchQueryChange,
   onNavigate,
   onTab,
   onMeeting,
 }: Props) {
   const { data: meetings, status } = useApi(() => listMeetings());
+  const q = searchQuery.trim().toLowerCase();
+  const visible = q
+    ? (meetings ?? []).filter((m) => (m.title ?? "").toLowerCase().includes(q))
+    : (meetings ?? []);
 
   return (
     <div className="screen">
@@ -40,14 +46,15 @@ export function MeetingsScreen({
         right={<NavPill active="Meetings" onChange={onTab} />}
         theme={theme}
         onToggleTheme={onToggleTheme}
-        onSearch={onSearch}
+        searchQuery={searchQuery}
+        onSearchQueryChange={onSearchQueryChange}
       />
       <div className="page">
         <div className="page-inner">
           <h2 className="page-title">All Meetings</h2>
           <div className="meeting-list">
             {status === "loading" && <div className="loading">Loading…</div>}
-            {(meetings ?? []).map((m) => (
+            {visible.map((m) => (
               <button key={m.id} className="meeting-row" onClick={() => onMeeting(m.id)}>
                 <div className="meeting-left">
                   <div className="meeting-title">{m.title ?? "Untitled"}</div>

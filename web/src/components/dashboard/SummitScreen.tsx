@@ -9,12 +9,20 @@ import type { Theme } from "@/hooks/use-theme";
 interface Props {
   theme: Theme;
   onToggleTheme: () => void;
-  onSearch: () => void;
+  searchQuery?: string;
+  onSearchQueryChange?: (q: string) => void;
   onNavigate: (route: string) => void;
   onTab: (tab: string) => void;
 }
 
-export function SummitScreen({ theme, onToggleTheme, onSearch, onNavigate, onTab }: Props) {
+export function SummitScreen({
+  theme,
+  onToggleTheme,
+  searchQuery,
+  onSearchQueryChange,
+  onNavigate,
+  onTab,
+}: Props) {
   const { data: projects } = useApi(() => listProjects());
   const { data: meetings } = useApi(() => listMeetings());
 
@@ -33,7 +41,8 @@ export function SummitScreen({ theme, onToggleTheme, onSearch, onNavigate, onTab
         right={<NavPill active="Summit" onChange={onTab} />}
         theme={theme}
         onToggleTheme={onToggleTheme}
-        onSearch={onSearch}
+        searchQuery={searchQuery}
+        onSearchQueryChange={onSearchQueryChange}
       />
       <div className="page">
         <div className="summit-stage">
